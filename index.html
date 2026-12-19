@@ -124,6 +124,39 @@
   .pagehead .sub{font-size:12.5px;color:var(--muted)}
   #view{min-height:200px}
 
+  /* ---------- live rate strip (below the shop name) ---------- */
+  .rate-strip{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    background:#fff;border-bottom:1px solid #d4d4d4;
+    padding:8px max(18px, var(--sar)) 8px max(18px, var(--sal));flex:0 0 auto;
+  }
+  .unit-toggle{
+    display:flex;flex-direction:column;gap:4px;flex:0 0 auto;
+    background:#f7f8fa;border:1px solid #e5e7eb;border-radius:8px;padding:4px;
+  }
+  .unit-toggle button{
+    font:inherit;font-size:12px;font-weight:700;padding:5px 14px;min-width:54px;cursor:pointer;
+    border:2px solid transparent;border-radius:6px;background:#eceef1;color:#98a0a8;
+  }
+  .unit-toggle button.on{background:#ed8b00;color:#fff;border-color:#1a56db;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .rate-item{display:flex;align-items:center;gap:10px;min-width:0;padding:4px 8px;border-radius:6px;cursor:pointer;transition:background .12s}
+  .rate-item:hover{background:#f4f7f5}
+  .rate-item:active{background:#e7efe9}
+  .rate-ico{width:42px;height:42px;flex:0 0 42px}
+  .rate-name{font-size:14.5px;font-weight:700;color:#1f2937;line-height:1.2}
+  .rate-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .trend{
+    display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:800;
+    padding:2px 9px;border-radius:999px;line-height:1.5;
+  }
+  .trend.down{background:#fdecea;color:#d93025}
+  .trend.up{background:#e7f6ec;color:#137333}
+  .rate-price{display:flex;align-items:baseline;gap:6px;margin-top:2px}
+  .rate-price .cur{font-size:12.5px;font-weight:600;color:#6b7280}
+  .rate-price b{font-size:23px;font-weight:800;letter-spacing:-.02em;color:#111827;font-variant-numeric:tabular-nums}
+  .rate-sep{width:1px;align-self:stretch;background:#e5e7eb;flex:0 0 1px}
+  .rate-edit{font-size:12px;color:#9aa0a6;margin-left:2px;align-self:center}
+
   /* ---------- panels ---------- */
   .grid{display:grid;gap:14px}
   .cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -308,6 +341,10 @@
     .statusbar{gap:10px;font-size:11px;flex-wrap:wrap;padding:6px 12px calc(6px + var(--sab))}
     .zoom{display:none}
     .pagehead .sub{display:none}
+    .rate-strip{padding:9px max(12px, var(--sar)) 9px max(12px, var(--sal));gap:12px}
+    .rate-ico{width:34px;height:34px;flex-basis:34px}
+    .rate-price b{font-size:20px}
+    .rate-name{font-size:13.5px}
     /* iOS zooms any focused field smaller than 16px — force 16px on touch widths */
     input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{font-size:16px}
     .btn{padding:10px 15px;font-size:13px}
@@ -338,6 +375,14 @@
     .field input,.field select{width:100%}
     .inv-head{flex-direction:column;gap:8px}
     .inv-head > div:last-child{text-align:left !important}
+    .rate-strip{gap:10px;padding:8px max(10px, var(--sar)) 8px max(10px, var(--sal))}
+    .rate-ico{width:28px;height:28px;flex-basis:28px}
+    .rate-price b{font-size:18px}
+    .rate-price .cur{font-size:11px}
+    .rate-name{font-size:13px}
+    .unit-toggle button{min-width:46px;padding:4px 10px;font-size:11.5px}
+    .rate-sep{display:none}
+    .trend{font-size:11px;padding:2px 7px}
   }
 
   /* iPhone landscape: reclaim vertical space without losing the ribbon */
@@ -351,7 +396,7 @@
 
   @media print{
     body{background:#fff}
-    .appbar,.sheetbar,.ribbon,.fbar,main,.statusbar,.backdrop,.toast,.pagehead{display:none !important}
+    .appbar,.sheetbar,.ribbon,.fbar,main,.statusbar,.backdrop,.toast,.pagehead,.rate-strip{display:none !important}
     #print-area{display:block !important;padding:0}
   }
 </style>
@@ -371,6 +416,8 @@
       <span class="saved"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg> Saved locally</span>
     </div>
   </header>
+
+  <div class="rate-strip" id="rateStrip" aria-label="Today's metal rates — tap a rate to edit"></div>
 
   <div class="sheetbar">
     <nav class="nav" id="nav">
@@ -493,7 +540,7 @@
   var METALS = ["Gold", "Silver", "Platinum"];
 
   var state = null;          // the whole database
-  var ui = { view: "dashboard", q: "", cat: "All" };
+  var ui = { view: "dashboard", q: "", cat: "All", unit: "10g" };
   var draft = null;          // invoice being built
   var editingId = null;
 
@@ -771,6 +818,99 @@
     }).join("");
   }
 
+  /* ---------- live rate strip below the title ---------- */
+
+  var RATE_ICONS = {
+    gold: '<svg class="rate-ico" viewBox="0 0 44 44" aria-hidden="true">' +
+      '<path d="M34.2 5.5l1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3z" fill="#f6a623"/>' +
+      '<circle cx="9.5" cy="8.5" r="1.8" fill="#ffc94d"/>' +
+      '<path d="M12 17.5 15 10.5h11l3 7z" fill="#ffc94d" stroke="#e08e00" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<path d="M7 27 10.5 17.5h17L31 27z" fill="#f6a623" stroke="#e08e00" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<path d="M7 27h24l-2.5 5.5h-19z" fill="#ffe3a3" stroke="#e08e00" stroke-width="1.3" stroke-linejoin="round"/>' +
+      "</svg>",
+    silver: '<svg class="rate-ico" viewBox="0 0 44 44" aria-hidden="true">' +
+      '<g stroke="#9aa3ab" stroke-width="1.7" stroke-linecap="round">' +
+      '<path d="M7.5 11.5 11 15"/><path d="M22 5.5v4.5"/><path d="M36.5 11.5 33 15"/></g>' +
+      '<path d="M33.5 24.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#aeb6bd"/>' +
+      '<path d="M12 17.5 15 10.5h11l3 7z" fill="#e8ebee" stroke="#9aa3ab" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<path d="M7 27 10.5 17.5h17L31 27z" fill="#c6ccd2" stroke="#9aa3ab" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<path d="M7 27h24l-2.5 5.5h-19z" fill="#f2f4f6" stroke="#9aa3ab" stroke-width="1.3" stroke-linejoin="round"/>' +
+      "</svg>"
+  };
+
+  function rateStripHtml() {
+    var r = state.rates;
+    var unit = ui.unit === "tola" ? "tola" : "10g";
+    var mult = unit === "tola" ? TOLA_GRAMS : 10;
+    var hist = (r.history || []).slice().sort(function (a, b) {
+      return a.date === b.date ? 0 : (a.date < b.date ? -1 : 1);
+    });
+    var last = hist.length ? hist[hist.length - 1] : null;
+    var prev = null;
+    if (hist.length >= 2) prev = hist[hist.length - 2];
+    else if (last && last.date !== r.date) prev = last;
+
+    function trend(cur, old) {
+      cur = num(cur); old = num(old);
+      if (!old) return "";
+      var pct = (cur - old) / old * 100;
+      var up = pct >= 0;
+      return '<span class="trend ' + (up ? "up" : "down") + '">' + (up ? "↗" : "↘") +
+        " " + Math.abs(pct).toFixed(2) + "%</span>";
+    }
+    function price(v) {
+      return (num(v) * mult).toLocaleString("en-IN", { maximumFractionDigits: 1 });
+    }
+
+    return '<div class="unit-toggle" role="group" aria-label="Price unit">' +
+        '<button type="button" data-unit="10g" class="' + (unit === "10g" ? "on" : "") + '">10g</button>' +
+        '<button type="button" data-unit="tola" class="' + (unit === "tola" ? "on" : "") + '">Tola</button>' +
+      "</div>" +
+      '<div class="rate-item" data-edit-rate="gold22" title="Tap to edit the Gold rate">' + RATE_ICONS.gold +
+        '<div><div class="rate-top"><span class="rate-name">Gold</span>' +
+        trend(r.gold22, prev && prev.gold22) + "</div>" +
+        '<div class="rate-price"><span class="cur">Nrs</span><b>' + price(r.gold22) + "</b></div></div>" +
+        '<span class="rate-edit" aria-hidden="true">✎</span>' +
+      "</div>" +
+      '<div class="rate-sep"></div>' +
+      '<div class="rate-item" data-edit-rate="silver" title="Tap to edit the Silver rate">' + RATE_ICONS.silver +
+        '<div><div class="rate-top"><span class="rate-name">Silver</span>' +
+        trend(r.silver, prev && prev.silver) + "</div>" +
+        '<div class="rate-price"><span class="cur">Nrs</span><b>' + price(r.silver) + "</b></div></div>" +
+        '<span class="rate-edit" aria-hidden="true">✎</span>' +
+      "</div>";
+  }
+
+  function openRateModal(field) {
+    field = field === "silver" ? "silver" : "gold22";
+    var label = field === "silver" ? "Silver" : "Gold 22K";
+    var cur = num(state.rates[field]);
+    var body = '<form id="rateEditForm" autocomplete="off">' +
+      '<div class="form-grid">' +
+        '<div class="field"><label>Effective date</label><input type="date" name="date" value="' + esc(state.rates.date || today()) + '"></div>' +
+        '<div class="field"><label>' + esc(label) + ' rate (Rs per gram)</label>' +
+          '<input type="number" name="rate" step="0.5" min="0" inputmode="decimal" value="' + cur + '" required></div>' +
+      "</div>" +
+      '<div class="totals" style="margin-top:12px"><span class="muted">10 g / tola equivalents</span>' +
+        '<span id="ratePreview" class="num"></span></div>' +
+      '<p class="pill-note" style="margin:12px 0 0">Saved into rate history — every valuation, invoice and stock figure recalculates immediately.</p>' +
+    "</form>";
+    var foot = '<button class="btn ghost" data-action="close-modal">Cancel</button>' +
+      '<button class="btn gold" data-action="save-rate-edit" data-field="' + field + '">Save rate</button>';
+    openModal("Edit " + label + " rate", body, foot);
+    rateEditPreview();
+  }
+
+  function rateEditPreview() {
+    var f = document.getElementById("rateEditForm");
+    if (!f) return;
+    var v = num(new FormData(f).get("rate"));
+    var el = document.getElementById("ratePreview");
+    if (!el) return;
+    function fmt(x) { return x.toLocaleString("en-IN", { maximumFractionDigits: 1 }); }
+    el.textContent = "Rs " + fmt(v * 10) + "  ·  Rs " + fmt(v * TOLA_GRAMS);
+  }
+
   /* ------------------------------------------------------------------ *
    *  Views
    * ------------------------------------------------------------------ */
@@ -800,6 +940,9 @@
     var t = TITLES[ui.view] || TITLES.dashboard;
     document.getElementById("pageTitle").textContent = t[0];
     document.getElementById("pageSub").textContent = t[1];
+
+    var strip = document.getElementById("rateStrip");
+    if (strip) strip.innerHTML = rateStripHtml();
     document.getElementById("brandName").textContent = state.settings.company || "PRAKASH JYASA PASA";
 
     document.querySelectorAll(".nav a").forEach(function (a) {
@@ -1417,6 +1560,24 @@
       save(); closeModal(); render();
       return;
     }
+
+    if (a === "save-rate-edit") {
+      var rf = document.getElementById("rateEditForm");
+      if (!rf || !rf.reportValidity()) return;
+      var rd = new FormData(rf);
+      var field = el.getAttribute("data-field") === "silver" ? "silver" : "gold22";
+      var rv = num(rd.get("rate"));
+      if (rv <= 0) { toast("Enter a rate above zero."); return; }
+      state.rates[field] = rv;
+      state.rates.date = String(rd.get("date") || today());
+      state.rates.history.push({
+        date: state.rates.date, gold24: state.rates.gold24, gold22: state.rates.gold22,
+        gold18: state.rates.gold18, platinum: state.rates.platinum, silver: state.rates.silver
+      });
+      save(); closeModal(); render();
+      toast("Rate updated — valuations recalculated");
+      return;
+    }
   });
 
   document.addEventListener("submit", function (e) {
@@ -1463,6 +1624,25 @@
 
   document.addEventListener("change", function (e) {
     if (e.target.id === "invCat") { ui.cat = e.target.value; render(); }
+  });
+
+  document.addEventListener("click", function (e) {
+    var u = e.target.closest ? e.target.closest("[data-unit]") : null;
+    if (u) {
+      var unit = u.getAttribute("data-unit");
+      if (unit === "10g" || unit === "tola") {
+        ui.unit = unit;
+        var strip = document.getElementById("rateStrip");
+        if (strip) strip.innerHTML = rateStripHtml();
+      }
+      return;
+    }
+    var it = e.target.closest ? e.target.closest("[data-edit-rate]") : null;
+    if (it) openRateModal(it.getAttribute("data-edit-rate"));
+  });
+
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.name === "rate" && document.getElementById("rateEditForm")) rateEditPreview();
   });
 
   document.addEventListener("keydown", function (e) {
@@ -1907,5 +2087,5 @@
   route();
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c72f980e4e842c',t:'MTc5NzY5MTQ3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c72f980e4e842c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c7636a3888b216',t:'MTc5NzY5MzU5NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c7636a3888b216',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
