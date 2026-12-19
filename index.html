@@ -1,0 +1,1550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jewellery ERP — PRAKASH JYASA PASA</title>
+<meta name="description" content="Jewellery ERP website with an Excel-style theme: ribbon toolbar, sheet tabs, spreadsheet-style tables, gold-rate valuation, billing and reports.">
+<style>
+  :root{
+    --green:#217346;
+    --green-dark:#185c37;
+    --green-soft:#e9f3ed;
+    --green-line:#c9e0d3;
+    --bg:#f3f3f3;
+    --panel:#ffffff;
+    --line:#d9d9d9;
+    --grid:#ececec;
+    --ink:#1f1f1f;
+    --ink-2:#3a3a3a;
+    --muted:#666666;
+    --amber:#8a6014;
+    --amber-soft:#fdf3df;
+    --red:#a9433a;
+    --red-soft:#fbecea;
+    --radius:4px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:13px/1.45 "Segoe UI",Calibri,-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{display:flex;flex-direction:column;min-height:100vh}
+
+  /* ---------- app bar ---------- */
+  .appbar{
+    background:var(--green);color:#fff;display:flex;align-items:center;gap:12px;
+    padding:0 18px;height:52px;position:sticky;top:0;z-index:40;flex:0 0 52px;
+  }
+  .logo{
+    width:30px;height:30px;border-radius:4px;background:#fff;color:var(--green);
+    display:grid;place-items:center;font-weight:800;font-size:15px;flex:0 0 30px;
+  }
+  .appbar .wb{font-size:15px;font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+  .appbar .doc{font-size:11.5px;color:#cfe5d8;white-space:nowrap}
+  .ab-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .chip{
+    display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:3px;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;
+    font-size:12px;white-space:nowrap;
+  }
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:#a8e6c1}
+  .saved{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#cfe5d8;white-space:nowrap}
+  .saved svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+
+  /* ---------- sheet tabs ---------- */
+  .sheetbar{
+    background:#f3f3f3;border-bottom:1px solid #d4d4d4;display:flex;align-items:stretch;
+    padding:0 14px;height:38px;flex:0 0 38px;overflow-x:auto;scrollbar-width:none;
+  }
+  .sheetbar::-webkit-scrollbar{display:none}
+  .nav{display:flex;align-items:stretch;gap:2px}
+  .nav a{
+    display:flex;align-items:center;gap:7px;padding:0 14px;font-size:12.5px;color:#333;
+    text-decoration:none;border-top:2px solid transparent;white-space:nowrap;
+  }
+  .nav a:hover{background:#e7e7e7}
+  .nav a.active{background:#fff;border-top-color:var(--green);font-weight:600;color:var(--green-dark)}
+  .nav a .dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+  .sheetbar .plus{margin-left:6px;display:grid;place-items:center;color:#777;font-size:16px;padding:0 8px}
+
+  /* ---------- ribbon ---------- */
+  .ribbon{
+    background:#fbfbfb;border-bottom:1px solid #d4d4d4;display:flex;align-items:stretch;
+    padding:6px 8px 0;flex:0 0 auto;overflow-x:auto;scrollbar-width:none;
+  }
+  .ribbon::-webkit-scrollbar{display:none}
+  .rgroup{display:flex;flex-direction:column;justify-content:space-between;padding:0 11px;border-right:1px solid #e4e4e4}
+  .rgroup:last-child{border-right:0}
+  .ritems{display:flex;align-items:flex-start;gap:2px}
+  .rbtn{
+    display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;max-width:78px;
+    padding:5px 7px;border:1px solid transparent;border-radius:3px;background:none;
+    font:inherit;font-size:10.5px;line-height:1.15;color:#333;text-align:center;cursor:pointer;
+  }
+  .rbtn:hover{background:var(--green-soft);border-color:var(--green-line)}
+  .rbtn:active{background:#dcebe2}
+  .rbtn svg{width:19px;height:19px;stroke:var(--green);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .glabel{font-size:10px;color:#777;text-align:center;padding:3px 0 4px;white-space:nowrap}
+  .ribbon .note{margin-left:auto;align-self:center;padding:0 12px;font-size:11.5px;color:#888;white-space:nowrap}
+
+  /* ---------- formula bar ---------- */
+  .fbar{display:flex;align-items:center;border-bottom:1px solid #d4d4d4;background:#fff;height:28px;flex:0 0 28px}
+  .namebox{width:130px;flex:0 0 130px;padding:0 10px;font-size:12px;color:#333;border-right:1px solid #d4d4d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fx{width:28px;flex:0 0 28px;display:grid;place-items:center;font-style:italic;color:#666;font-size:12px;border-right:1px solid #d4d4d4}
+  .ftext{
+    flex:1;min-width:0;padding:0 10px;font-family:Consolas,"SF Mono",Menlo,monospace;font-size:11.5px;
+    color:#1d5c3a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+
+  /* ---------- page ---------- */
+  main{flex:1;width:100%;max-width:1360px;margin:0 auto;padding:18px 22px 36px}
+  .pagehead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+  .pagehead h1{font-size:20px;font-weight:650;letter-spacing:-.01em;margin:0}
+  .pagehead .sub{font-size:12.5px;color:var(--muted)}
+  #view{min-height:200px}
+
+  /* ---------- panels ---------- */
+  .grid{display:grid;gap:14px}
+  .cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0}
+  .card-head{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-bottom:1px solid #e6e6e6}
+  .card-head .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .card h2{font-size:13.5px;font-weight:650;margin:0}
+  .card .hint{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .pad{padding:14px 16px}
+
+  .kpi{padding:13px 16px;border-top:3px solid var(--green);border-radius:2px}
+  .kpi .lab{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .kpi .val{font-size:23px;font-weight:650;margin-top:5px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .kpi .meta{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .kpi .meta b{color:var(--ink-2)}
+
+  /* ---------- buttons ---------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 13px;
+    border-radius:3px;border:1px solid var(--green);background:var(--green);color:#fff;
+    font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap;
+  }
+  .btn:hover{background:var(--green-dark);border-color:var(--green-dark)}
+  .btn.ghost{background:#fff;border-color:#c9c9c9;color:var(--ink-2);font-weight:500}
+  .btn.ghost:hover{background:#f2f2f2;border-color:#bfbfbf}
+  .btn.small{padding:4px 9px;font-size:11.5px}
+  .btn.gold{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.danger{background:#fff;border-color:#e3bdb8;color:var(--red);font-weight:500}
+  .btn.danger:hover{background:var(--red-soft);border-color:#d9a9a2}
+  .linkbtn{background:none;border:0;padding:0;font:inherit;font-size:12.5px;color:var(--green);cursor:pointer;font-weight:600;white-space:nowrap}
+  .linkbtn:hover{text-decoration:underline}
+  .linkbtn + .linkbtn{margin-left:11px}
+
+  /* ---------- spreadsheet tables ---------- */
+  .table-wrap{overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{
+    text-align:left;font-weight:600;font-size:12px;color:var(--ink-2);
+    padding:9px 12px;border-bottom:1px solid #c9c9c9;background:#fafafa;white-space:nowrap;
+  }
+  td{padding:9px 12px;border-bottom:1px solid var(--grid);vertical-align:middle}
+  tbody tr:hover td{background:#f7faf8}
+  td.r,th.r{text-align:right}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* decorated range: letters above, numbers at left */
+  table.range{border-collapse:collapse}
+  table.range thead tr.letters th{
+    background:#f3f3f3;color:#666;font-size:10.5px;font-weight:400;text-align:center;
+    padding:2px 0;border-right:1px solid #e6e6e6;border-bottom:1px solid #e1e1e1;height:20px;
+  }
+  table.range thead tr.letters th.corner{background:#f3f3f3;border-right:1px solid #d4d4d4;width:38px}
+  table.range thead th{border-right:1px solid #f0f0f0}
+  table.range th.rownum,table.range td.rownum{
+    width:38px;text-align:center;font-size:11px;font-weight:400;color:#777;
+    background:#f3f3f3;border-right:1px solid #d4d4d4;padding:2px 0;
+  }
+  table.range tbody tr:hover th.rownum{background:#e8f0eb;color:var(--green-dark)}
+  table.range th.rownum{position:sticky;left:0;z-index:2}
+  table.range thead tr.letters th.corner{position:sticky;left:0;z-index:3}
+  table.range thead tr.labels th:first-child{position:sticky;left:0;z-index:2}
+
+  .toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:11px 16px;border-bottom:1px solid #e6e6e6;background:#fff}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;color:var(--muted)}
+  input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{
+    font:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid #c9c9c9;
+    border-radius:3px;padding:6px 9px;min-width:0;
+  }
+  input:focus,select:focus,textarea:focus{outline:2px solid #7fbf9c;outline-offset:-1px;border-color:var(--green)}
+  .search{position:relative}
+  .search input{padding-left:30px;width:230px}
+  .search svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:14px;height:14px;stroke:#888;fill:none;stroke-width:1.8}
+
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:3px;font-size:11px;font-weight:600;white-space:nowrap}
+  .badge.ok{background:var(--green-soft);color:var(--green-dark)}
+  .badge.low{background:var(--amber-soft);color:var(--amber)}
+  .badge.out{background:var(--red-soft);color:var(--red)}
+  .badge.plain{background:#f1f1f1;color:var(--ink-2)}
+
+  .muted{color:var(--muted)}
+  .small{font-size:11.5px}
+  .strong{font-weight:600}
+  .empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:13px}
+  .stack>*+*{margin-top:14px}
+  .row-flex{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  .divider{height:1px;background:var(--grid);margin:12px 0}
+  .note{font-size:11.5px;color:var(--muted)}
+  .totals{display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0}
+  .totals .muted{color:var(--muted)}
+  .totals.grand{border-top:1px solid #d9d9d9;margin-top:6px;padding-top:8px;font-size:13.5px;font-weight:650}
+  .pill-note{background:#f4f9f6;border:1px solid var(--green-line);border-radius:3px;padding:8px 11px;font-size:11.5px;color:#245f3f}
+
+  /* charts */
+  .bars{display:flex;align-items:flex-end;gap:10px;height:180px;padding:4px 2px 0}
+  .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:6px;min-width:0}
+  .bar-fill{background:linear-gradient(180deg,#4a9c72,var(--green));border-radius:2px 2px 0 0;min-height:3px}
+  .bar-lab{font-size:10.5px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hbar{margin-bottom:12px}
+  .hbar .row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;gap:10px}
+  .hbar .track{height:7px;background:#eef1ef;border-radius:1px;overflow:hidden}
+  .hbar .fill{height:100%;background:linear-gradient(90deg,var(--green),#4a9c72)}
+
+  /* ---------- modal ---------- */
+  .backdrop{position:fixed;inset:0;background:rgba(30,30,30,.45);display:none;z-index:60;padding:22px;overflow:auto}
+  .backdrop.open{display:block}
+  .modal{
+    background:#fff;border-radius:6px;max-width:720px;margin:26px auto;overflow:hidden;
+    border:1px solid #cfcfcf;box-shadow:0 24px 70px -24px rgba(0,0,0,.5);
+  }
+  .modal.wide{max-width:860px}
+  .modal-head{display:flex;align-items:center;gap:12px;padding:12px 18px;background:#f3f3f3;border-bottom:1px solid #dcdcdc}
+  .modal-head h3{font-size:14.5px;margin:0}
+  .modal-head .x{margin-left:auto;background:none;border:0;font-size:20px;line-height:1;color:#666;cursor:pointer;padding:2px 6px;border-radius:3px}
+  .modal-head .x:hover{background:#e4e4e4;color:#222}
+  .modal-body{padding:16px 18px}
+  .modal-foot{display:flex;gap:9px;justify-content:flex-end;padding:12px 18px;border-top:1px solid #e0e0e0;background:#fafafa}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .form-grid .full{grid-column:1/-1}
+
+  /* ---------- invoice ---------- */
+  #print-area{display:none}
+  .inv{color:#1f1f1f;font-size:12.5px}
+  .inv-head{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid var(--green);padding-bottom:12px;margin-bottom:14px}
+  .inv-head h2{font-size:18px;margin:0 0 2px}
+  .inv-head .muted{font-size:11.5px;line-height:1.5;color:#555}
+  .inv table{font-size:12px}
+  .inv th{background:#f3f3f3;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;border:1px solid #ddd}
+  .inv td{padding:6px 8px;border:1px solid #e2e2e2}
+  .inv td.r,.inv th.r{text-align:right}
+  .inv .grand td{font-weight:700;background:#f7f7f7;border-top:2px solid #cfcfcf}
+  .stamp{display:inline-block;border:2px solid var(--green);color:var(--green);padding:2px 9px;border-radius:3px;font-weight:700;letter-spacing:.1em;font-size:10.5px;transform:rotate(-3deg)}
+
+  .toast{
+    position:fixed;left:50%;bottom:46px;transform:translateX(-50%) translateY(10px);
+    background:#1f1f1f;color:#fff;padding:8px 14px;border-radius:3px;font-size:12.5px;
+    opacity:0;pointer-events:none;transition:.18s;z-index:90;box-shadow:0 10px 26px rgba(0,0,0,.35);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- status bar ---------- */
+  .statusbar{
+    display:flex;align-items:center;gap:18px;background:#f3f3f3;border-top:1px solid #d4d4d4;
+    padding:6px 16px;font-size:11.5px;color:#444;flex:0 0 auto;min-height:30px;
+    position:sticky;bottom:0;z-index:25;
+  }
+  .statusbar .sp{margin-left:auto;display:flex;gap:18px;align-items:center}
+  .statusbar .stat{color:#333}
+  .statusbar .stat b{font-weight:600}
+  .zoom{display:flex;align-items:center;gap:6px;color:#666}
+  .zoom .bar{width:58px;height:3px;background:#c6c6c6;border-radius:2px;position:relative}
+  .zoom .bar i{position:absolute;left:60%;top:-4px;width:2px;height:11px;background:#666}
+
+  @media (max-width:1080px){
+    .cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:820px){
+    .appbar{height:48px;flex-basis:48px;padding:0 12px;gap:9px}
+    .appbar .doc{display:none}
+    .chip{display:none}
+    .saved{display:none}
+    main{padding:14px 12px 28px}
+    .pagehead h1{font-size:18px}
+    .cols-2,.cols-3,.cols-4{grid-template-columns:1fr}
+    .rbtn{min-width:50px;font-size:10px}
+    .ribbon .note{display:none}
+    .ftext{font-size:11px}
+    .search input{width:100%}
+    .table-wrap table{min-width:680px}
+    .form-grid{grid-template-columns:1fr}
+    .statusbar{gap:10px;font-size:11px;flex-wrap:wrap}
+    .zoom{display:none}
+    .pagehead .sub{display:none}
+  }
+
+  @media print{
+    body{background:#fff}
+    .appbar,.sheetbar,.ribbon,.fbar,main,.statusbar,.backdrop,.toast,.pagehead{display:none !important}
+    #print-area{display:block !important;padding:0}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="appbar">
+    <div class="logo">P</div>
+    <div>
+      <div class="wb" id="brandName">PRAKASH JYASA PASA</div>
+      <div class="doc">Jewellery ERP · workbook</div>
+    </div>
+    <div class="ab-right">
+      <span class="chip" id="rateChip"><span class="dot"></span> 22K —</span>
+      <span class="chip" id="dateChip">—</span>
+      <span class="saved"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg> Saved locally</span>
+    </div>
+  </header>
+
+  <div class="sheetbar">
+    <nav class="nav" id="nav">
+      <a href="#dashboard" data-view="dashboard"><span class="dot" style="background:#217346"></span>Dashboard</a>
+      <a href="#inventory" data-view="inventory"><span class="dot" style="background:#2f7d4f"></span>Inventory</a>
+      <a href="#sales" data-view="sales"><span class="dot" style="background:#8a6014"></span>Sales</a>
+      <a href="#customers" data-view="customers"><span class="dot" style="background:#6a4c93"></span>Customers</a>
+      <a href="#rates" data-view="rates"><span class="dot" style="background:#b04a00"></span>Rates</a>
+      <a href="#reports" data-view="reports"><span class="dot" style="background:#1f5f8b"></span>Reports</a>
+    </nav>
+    <span class="plus">+</span>
+  </div>
+
+  <div class="ribbon">
+    <div class="rgroup">
+      <div class="ritems">
+        <button class="rbtn" data-action="new-invoice" title="Create an invoice">
+          <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4M12 6v4M10 8h4"/></svg>
+          New invoice
+        </button>
+        <button class="rbtn" data-action="new-item" title="Add a design to stock">
+          <svg viewBox="0 0 24 24"><path d="M4 8l2-4h12l2 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 8h16"/><path d="M12 11v6M9 14h6"/></svg>
+          Add stock
+        </button>
+        <button class="rbtn" data-action="new-customer" title="Add a customer">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M18 8v6M15 11h6"/></svg>
+          Add customer
+        </button>
+      </div>
+      <div class="glabel">New</div>
+    </div>
+
+    <div class="rgroup">
+      <div class="ritems">
+        <button class="rbtn" data-rb="refresh" title="Recalculate the sheet">
+          <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M3 4v5h5"/></svg>
+          Refresh
+        </button>
+        <button class="rbtn" data-action="reset" title="Reset to sample data">
+          <svg viewBox="0 0 24 24"><path d="M6 4v6h6"/><path d="M6 10a8 8 0 1 1-1 6"/></svg>
+          Reset data
+        </button>
+      </div>
+      <div class="glabel">Workbook</div>
+    </div>
+
+    <div class="rgroup">
+      <div class="ritems">
+        <button class="rbtn" data-action="go" data-view="rates" title="Open the rates sheet">
+          <svg viewBox="0 0 24 24"><path d="M3 17l5-6 3 3 4-5 6 8"/><path d="M3 21h18"/></svg>
+          Rates
+        </button>
+        <button class="rbtn" data-action="go" data-view="reports" title="Open reports">
+          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          Reports
+        </button>
+        <button class="rbtn" data-action="go" data-view="inventory" title="Open the stock sheet">
+          <svg viewBox="0 0 24 24"><path d="M4 8l2-4h12l2 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 8h16"/><path d="M9 12a3 3 0 0 0 6 0"/></svg>
+          Stock
+        </button>
+      </div>
+      <div class="glabel">Go to</div>
+    </div>
+
+    <div class="note">Everything stays in this browser · single file</div>
+  </div>
+
+  <div class="fbar">
+    <div class="namebox" id="nameBox">Dashboard</div>
+    <div class="fx">fx</div>
+    <div class="ftext" id="fxText"></div>
+  </div>
+
+  <main>
+    <div class="pagehead">
+      <h1 id="pageTitle">Dashboard</h1>
+      <div class="sub" id="pageSub">Today at a glance</div>
+    </div>
+    <div id="view"></div>
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusLeft">Ready</span>
+    <span class="sp">
+      <span class="stat" id="statusStats"></span>
+      <span class="zoom"><span>−</span><span class="bar"><i></i></span><span>+</span><span style="margin-left:4px">100%</span></span>
+    </span>
+  </footer>
+</div>
+
+<div class="backdrop" id="backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">—</h3>
+      <button class="x" data-action="close-modal" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="print-area"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------ *
+   *  State
+   * ------------------------------------------------------------------ */
+
+  var KEY = "aurum-jewellery-erp-v1";
+  var CATS = ["Ring", "Necklace", "Bangle", "Earring", "Chain", "Bracelet", "Pendant", "Other"];
+  var METALS = ["Gold", "Silver", "Platinum"];
+
+  var state = null;          // the whole database
+  var ui = { view: "dashboard", q: "", cat: "All" };
+  var draft = null;          // invoice being built
+  var editingId = null;
+
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function money(n) {
+    return "Rs " + Math.round(num(n)).toLocaleString("en-IN");
+  }
+  function short(n) {
+    n = num(n);
+    if (Math.abs(n) >= 10000000) return "Rs " + (n / 10000000).toFixed(2) + " Cr";
+    if (Math.abs(n) >= 100000) return "Rs " + (n / 100000).toFixed(2) + " L";
+    if (Math.abs(n) >= 1000) return "Rs " + (n / 1000).toFixed(1) + "k";
+    return "Rs " + Math.round(n);
+  }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function dayOff(k) {
+    var d = new Date();
+    d.setDate(d.getDate() + k);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function prettyDate(iso) {
+    if (!iso) return "—";
+    var p = iso.split("-");
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  }
+  function weekday(iso) {
+    var p = iso.split("-");
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return d.toLocaleDateString("en-GB", { weekday: "short" });
+  }
+
+  /* ---- domain maths ---- */
+
+  function netWt(it) { return Math.max(0, num(it.gross) - num(it.stoneWt)); }
+
+  function rateOf(it, r) {
+    r = r || state.rates;
+    if (it.metal === "Silver") return num(r.silver);
+    if (it.metal === "Platinum") return num(r.platinum);
+    if (num(it.purity) >= 24) return num(r.gold24);
+    if (num(it.purity) >= 22) return num(r.gold22);
+    return num(r.gold18);
+  }
+
+  function makingOf(it, r) {
+    return Math.round(netWt(it) * rateOf(it, r) * num(it.makingPct) / 100);
+  }
+
+  function itemValue(it, r) {
+    return Math.round(netWt(it) * rateOf(it, r) + makingOf(it, r) + num(it.stoneValue));
+  }
+
+  function lineAmount(l) {
+    return Math.round((l.netWt * l.rate * (1 + num(l.makingPct) / 100) + num(l.stoneValue)) * num(l.qty));
+  }
+
+  function invoiceTotals(inv) {
+    var sub = 0;
+    inv.lines.forEach(function (l) { sub += lineAmount(l); });
+    var gstRate = num(state.settings.gst);
+    var gst = Math.round(sub * gstRate / 100);
+    return { sub: sub, gst: gst, total: sub + gst, gstRate: gstRate };
+  }
+
+  function itemById(id) {
+    for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i];
+    return null;
+  }
+  function customerById(id) {
+    for (var i = 0; i < state.customers.length; i++) if (state.customers[i].id === id) return state.customers[i];
+    return null;
+  }
+  function customerName(id) {
+    var c = customerById(id);
+    return c ? c.name : "Walk-in customer";
+  }
+
+  function stockBadge(qty) {
+    if (num(qty) <= 0) return '<span class="badge out">Out of stock</span>';
+    if (num(qty) <= 2) return '<span class="badge low">Low · ' + num(qty) + "</span>";
+    return '<span class="badge ok">' + num(qty) + " in stock</span>";
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Seed data (clearly a sample — edit or reset from the sidebar)
+   * ------------------------------------------------------------------ */
+
+  function seed() {
+    var items = [
+      mkItem("RG-1001", "Solitaire Halo Ring", "Ring", "Gold", 18, 4.2, 0.45, 14, 3, 0),
+      mkItem("NK-2001", "Temple Necklace Set", "Necklace", "Gold", 22, 42.6, 1.2, 12, 2, 0),
+      mkItem("BG-3001", "Carved Kada Pair", "Bangle", "Gold", 22, 28.4, 0, 10, 4, 0),
+      mkItem("ER-4001", "Diamond Drop Earrings", "Earring", "Gold", 18, 6.8, 1.1, 15, 2, 0),
+      mkItem("CH-5001", "Rope Chain 20 in", "Chain", "Gold", 22, 12.2, 0, 8, 6, 0),
+      mkItem("BR-6001", "Tennis Bracelet", "Bracelet", "Gold", 18, 9.4, 2.2, 16, 1, 0),
+      mkItem("PD-7001", "Ruby Pendant", "Pendant", "Gold", 22, 5.6, 0.9, 13, 5, 0),
+      mkItem("RG-1002", "Classic Gold Band", "Ring", "Gold", 22, 3.1, 0, 9, 8, 0),
+      mkItem("SL-8001", "Oxidised Silver Jhumka", "Earring", "Silver", 92.5, 11.5, 0, 18, 12, 0),
+      mkItem("NK-2002", "Pearl Choker", "Necklace", "Gold", 18, 18.3, 3.4, 12, 0, 0)
+    ];
+
+    var rates = {
+      date: dayOff(0),
+      gold24: 12400,
+      gold22: 11370,
+      gold18: 9300,
+      platinum: 4100,
+      silver: 148,
+      history: [
+        { date: dayOff(-30), gold24: 11980, gold22: 10980, gold18: 8980, platinum: 3980, silver: 141 },
+        { date: dayOff(-9), gold24: 12260, gold22: 11240, gold18: 9190, platinum: 4040, silver: 145 },
+        { date: dayOff(0), gold24: 12400, gold22: 11370, gold18: 9300, platinum: 4100, silver: 148 }
+      ]
+    };
+
+    var customers = [
+      { id: "c1", name: "Aarati Sharma", phone: "+977 9800 000 101", city: "Kathmandu", joined: dayOff(-420), note: "Prefers 22K bridal sets." },
+      { id: "c2", name: "Bikash Thapa", phone: "+977 9800 000 102", city: "Lalitpur", joined: dayOff(-260), note: "" },
+      { id: "c3", name: "Sita Gurung", phone: "+977 9800 000 103", city: "Pokhara", joined: dayOff(-150), note: "Repeat buyer, diamond line." },
+      { id: "c4", name: "Rajesh Shrestha", phone: "+977 9800 000 104", city: "Bhaktapur", joined: dayOff(-95), note: "" },
+      { id: "c5", name: "Nisha Karki", phone: "+977 9800 000 105", city: "Kathmandu", joined: dayOff(-30), note: "Gifting — wants gift packaging." }
+    ];
+
+    var settings = { company: "PRAKASH JYASA PASA", address: "", pan: "", gst: 3 };
+
+    var invoices = [
+      mkInv("INV-0001", dayOff(-6), "c1", [["it_nk-2001", 1], ["it_rg-1002", 2]], true, items, rates, settings),
+      mkInv("INV-0002", dayOff(-5), "c2", [["it_ch-5001", 1]], true, items, rates, settings),
+      mkInv("INV-0003", dayOff(-3), "c3", [["it_er-4001", 1], ["it_pd-7001", 1]], true, items, rates, settings),
+      mkInv("INV-0004", dayOff(-2), "c4", [["it_bg-3001", 2]], false, items, rates, settings),
+      mkInv("INV-0005", dayOff(-1), "c1", [["it_sl-8001", 2]], true, items, rates, settings),
+      mkInv("INV-0006", today(), "c5", [["it_rg-1001", 1]], true, items, rates, settings)
+    ];
+
+    return { items: items, customers: customers, invoices: invoices, rates: rates, settings: settings };
+  }
+
+  function mkItem(sku, name, category, metal, purity, gross, stoneWt, makingPct, qty, stoneValue) {
+    return {
+      id: "it_" + sku.toLowerCase(),
+      sku: sku, name: name, category: category, metal: metal,
+      purity: purity, gross: gross, stoneWt: stoneWt,
+      makingPct: makingPct, qty: qty, stoneValue: stoneValue || 0
+    };
+  }
+
+  function mkInv(no, date, customerId, lines, paid, items, rates, settings) {
+    var out = [];
+    lines.forEach(function (pair) {
+      var it = null;
+      for (var i = 0; i < items.length; i++) if (items[i].id === pair[0]) it = items[i];
+      if (!it) return;
+      out.push({
+        itemId: it.id, name: it.name, category: it.category,
+        netWt: netWt(it), rate: rateOf(it, rates), makingPct: it.makingPct,
+        stoneValue: it.stoneValue, qty: pair[1]
+      });
+    });
+    var sub = 0;
+    out.forEach(function (l) { sub += lineAmount(l); });
+    var gst = Math.round(sub * num(settings.gst) / 100);
+    return { no: no, date: date, customerId: customerId, lines: out, paid: !!paid, gstRate: num(settings.gst), total: sub + gst };
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Persistence
+   * ------------------------------------------------------------------ */
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || !s.items || !s.customers || !s.invoices || !s.rates) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage full or blocked */ }
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Small UI helpers
+   * ------------------------------------------------------------------ */
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+
+  function openModal(title, body, foot, wide) {
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalBody").innerHTML = body;
+    document.getElementById("modalFoot").innerHTML = foot || "";
+    document.getElementById("modal").classList.toggle("wide", !!wide);
+    document.getElementById("backdrop").classList.add("open");
+  }
+  function closeModal() {
+    document.getElementById("backdrop").classList.remove("open");
+    document.getElementById("modalBody").innerHTML = "";
+    document.getElementById("modalFoot").innerHTML = "";
+    draft = null;
+    editingId = null;
+  }
+
+  function options(list, selected, labelFn) {
+    return list.map(function (v) {
+      var val = typeof v === "object" ? v.id : v;
+      var lab = typeof labelFn === "function" ? labelFn(v) : v;
+      return '<option value="' + esc(val) + '"' + (String(selected) === String(val) ? " selected" : "") + ">" + esc(lab) + "</option>";
+    }).join("");
+  }
+
+  function bars7() {
+    var rows = [];
+    for (var i = 6; i >= 0; i--) {
+      var date = dayOff(-i);
+      var sum = 0;
+      state.invoices.forEach(function (inv) {
+        if (inv.date === date) sum += invoiceTotals(inv).total;
+      });
+      rows.push({ label: weekday(date), value: sum });
+    }
+    var max = 1;
+    rows.forEach(function (r) { if (r.value > max) max = r.value; });
+    return '<div class="bars">' + rows.map(function (r) {
+      var h = Math.max(2, Math.round(r.value / max * 100));
+      return '<div class="bar" title="' + esc(r.label + " · " + money(r.value)) + '">' +
+        '<div class="bar-fill" style="height:' + h + '%"></div>' +
+        '<div class="bar-lab">' + esc(r.label) + "</div></div>";
+    }).join("") + "</div>";
+  }
+
+  function hbars(rows, fmtFn) {
+    var max = 1;
+    rows.forEach(function (r) { if (r.value > max) max = r.value; });
+    if (!rows.length) return '<div class="empty">Nothing to show yet.</div>';
+    return rows.map(function (r) {
+      var w = Math.max(2, Math.round(r.value / max * 100));
+      return '<div class="hbar"><div class="row"><span>' + esc(r.label) + "</span><span class=\"muted\">" +
+        esc((fmtFn || money)(r.value)) + '</span></div><div class="track"><div class="fill" style="width:' + w + '%"></div></div></div>';
+    }).join("");
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Views
+   * ------------------------------------------------------------------ */
+
+  var TITLES = {
+    dashboard: ["Dashboard", "Today at a glance"],
+    inventory: ["Inventory", "Stock, weights, purity and live valuation"],
+    sales: ["Sales & Billing", "Invoices, making charges and tax"],
+    customers: ["Customers", "Buying history and balances"],
+    rates: ["Gold Rates", "Metal rate per gram used across the app"],
+    reports: ["Reports", "Where the money and the stock sit"]
+  };
+
+  function render() {
+    var host = document.getElementById("view");
+    var html = "";
+    if (ui.view === "dashboard") html = viewDashboard();
+    else if (ui.view === "inventory") html = viewInventory();
+    else if (ui.view === "sales") html = viewSales();
+    else if (ui.view === "customers") html = viewCustomers();
+    else if (ui.view === "rates") html = viewRates();
+    else html = viewReports();
+    host.innerHTML = html;
+
+    var t = TITLES[ui.view] || TITLES.dashboard;
+    document.getElementById("pageTitle").textContent = t[0];
+    document.getElementById("pageSub").textContent = t[1];
+    document.getElementById("brandName").textContent = state.settings.company || "PRAKASH JYASA PASA";
+
+    document.querySelectorAll(".nav a").forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("data-view") === ui.view);
+    });
+
+    document.getElementById("rateChip").innerHTML = '<span class="dot"></span> 22K · ' + money(state.rates.gold22) + "/g";
+    document.getElementById("dateChip").textContent = prettyDate(today());
+    afterRender();
+  }
+
+  /* ---------------- dashboard ---------------- */
+
+  function viewDashboard() {
+    var todaySales = 0, monthSales = 0, monthCount = 0, outstanding = 0;
+    var monthPrefix = today().slice(0, 7);
+    state.invoices.forEach(function (inv) {
+      var tt = invoiceTotals(inv).total;
+      if (inv.date === today()) todaySales += tt;
+      if (inv.date.slice(0, 7) === monthPrefix) { monthSales += tt; monthCount++; }
+      if (!inv.paid) outstanding += tt;
+    });
+
+    var stockValue = 0, stockPieces = 0, low = [];
+    state.items.forEach(function (it) {
+      stockValue += itemValue(it) * num(it.qty);
+      stockPieces += num(it.qty);
+      if (num(it.qty) <= 2) low.push(it);
+    });
+
+    var recent = state.invoices.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 5);
+
+    var catTotals = {};
+    state.items.forEach(function (it) {
+      catTotals[it.category] = (catTotals[it.category] || 0) + itemValue(it) * num(it.qty);
+    });
+    var catRows = Object.keys(catTotals).map(function (k) { return { label: k, value: catTotals[k] }; })
+      .sort(function (a, b) { return b.value - a.value; }).slice(0, 5);
+
+    return '' +
+      '<div class="grid cols-4">' +
+        kpi("Today\'s sales", money(todaySales), countInvoicesToday() + (countInvoicesToday() === 1 ? " invoice today" : " invoices today")) +
+        kpi("This month", money(monthSales), monthCount + " invoices · " + money(outstanding) + " unpaid") +
+        kpi("Stock on hand", money(stockValue), stockPieces + " pieces · " + state.items.length + " designs") +
+        kpi("Needs restocking", String(low.length), low.length ? "designs at 2 pieces or fewer" : "all designs healthy") +
+      '</div>' +
+
+      '<div class="grid cols-3" style="margin-top:16px">' +
+        '<div class="card" style="grid-column:span 2">' +
+          '<div class="card-head"><div><h2>Sales, last 7 days</h2><div class="hint">Invoice totals including tax</div></div>' +
+          '<div class="right"><button class="btn ghost small" data-action="new-invoice">+ New invoice</button></div></div>' +
+          '<div class="pad">' + bars7() + "</div>" +
+        "</div>" +
+        '<div class="card"><div class="card-head"><div><h2>Stock value by category</h2><div class="hint">At today\'s rate</div></div></div>' +
+          '<div class="pad">' + hbars(catRows) + "</div></div>" +
+      "</div>" +
+
+      '<div class="grid cols-2" style="margin-top:16px">' +
+        '<div class="card"><div class="card-head"><div><h2>Recent invoices</h2><div class="hint">Newest first</div></div>' +
+          '<div class="right"><button class="btn ghost small" data-action="go" data-view="sales">All sales</button></div></div>' +
+          (recent.length ? '<div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th class="r">Total</th><th></th></tr></thead><tbody>' +
+            recent.map(function (inv) {
+              return "<tr><td class=\"strong\">" + esc(inv.no) + "</td><td>" + esc(customerName(inv.customerId)) +
+                '</td><td class="muted small">' + esc(prettyDate(inv.date)) + '</td><td class="r num">' + money(invoiceTotals(inv).total) +
+                '</td><td class="r"><button class="linkbtn" data-action="view-invoice" data-no="' + esc(inv.no) + '">Open</button></td></tr>';
+            }).join("") + "</tbody></table></div>" : '<div class="empty">No invoices yet.</div>') +
+        "</div>" +
+        '<div class="card"><div class="card-head"><div><h2>Restock list</h2><div class="hint">2 pieces or fewer</div></div>' +
+          '<div class="right"><button class="btn ghost small" data-action="go" data-view="inventory">Inventory</button></div></div>' +
+          (low.length ? '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Metal</th><th class="r">Qty</th><th class="r">Value</th></tr></thead><tbody>' +
+            low.map(function (it) {
+              return "<tr><td><div class=\"strong\">" + esc(it.name) + '</div><div class="small muted">' + esc(it.sku) +
+                "</div></td><td>" + esc(it.metal + " " + it.purity + (it.metal === "Gold" ? "K" : "")) +
+                '</td><td class="r">' + stockBadge(it.qty) + '</td><td class="r num">' + money(itemValue(it)) + "</td></tr>";
+            }).join("") + "</tbody></table></div>" : '<div class="empty">Every design has stock. Good.</div>') +
+        "</div>" +
+      "</div>";
+  }
+
+  function countInvoicesToday() {
+    return state.invoices.filter(function (i) { return i.date === today(); }).length;
+  }
+
+  function kpi(label, value, meta) {
+    return '<div class="card kpi"><div class="lab">' + esc(label) + '</div><div class="val num">' + esc(value) +
+      '</div><div class="meta">' + meta + "</div></div>";
+  }
+
+  /* ---------------- inventory ---------------- */
+
+  function filteredItems() {
+    var q = ui.q.trim().toLowerCase();
+    return state.items.filter(function (it) {
+      var okCat = ui.cat === "All" || it.category === ui.cat;
+      var okQ = !q || (it.name + " " + it.sku + " " + it.metal + " " + it.category).toLowerCase().indexOf(q) > -1;
+      return okCat && okQ;
+    });
+  }
+
+  function viewInventory() {
+    var list = filteredItems();
+    var totalValue = 0, totalPieces = 0, totalNet = 0;
+    list.forEach(function (it) {
+      totalValue += itemValue(it) * num(it.qty);
+      totalPieces += num(it.qty);
+      totalNet += netWt(it) * num(it.qty);
+    });
+
+    var rows = list.map(function (it) {
+      return "<tr>" +
+        '<td><div class="strong">' + esc(it.name) + '</div><div class="small muted">' + esc(it.sku) + " · " + esc(it.category) + "</div></td>" +
+        "<td>" + esc(it.metal + " " + it.purity + (it.metal === "Gold" ? "K" : "")) + "</td>" +
+        '<td class="r num">' + num(it.gross).toFixed(2) + "</td>" +
+        '<td class="r num">' + netWt(it).toFixed(2) + "</td>" +
+        '<td class="r num">' + num(it.makingPct) + "%</td>" +
+        '<td class="r num">' + money(itemValue(it)) + "</td>" +
+        '<td class="r">' + stockBadge(it.qty) + "</td>" +
+        '<td class="r"><button class="linkbtn" data-action="edit-item" data-id="' + esc(it.id) + '">Edit</button> ' +
+        '<button class="linkbtn" data-action="del-item" data-id="' + esc(it.id) + '" style="color:var(--red)">Delete</button></td>' +
+        "</tr>";
+    }).join("");
+
+    return '<div class="card">' +
+      '<div class="toolbar">' +
+        '<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+        '<input type="search" id="invSearch" placeholder="Search name, SKU, metal" value="' + esc(ui.q) + '"></div>' +
+        '<select id="invCat">' + options(["All"].concat(CATS), ui.cat) + "</select>" +
+        '<span class="note">' + list.length + " of " + state.items.length + " designs</span>" +
+        '<div class="row-flex" style="margin-left:auto"><button class="btn ghost small" data-action="new-item">+ Add stock</button></div>' +
+      "</div>" +
+      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Metal · purity</th><th class="r">Gross g</th><th class="r">Net g</th><th class="r">Making</th><th class="r">Value</th><th class="r">Stock</th><th></th></tr></thead><tbody>' +
+        rows + "</tbody></table></div>" : '<div class="empty">No designs match that filter.</div>') +
+      '<div class="card-head" style="border-top:1px solid var(--line);border-bottom:0;padding-top:12px">' +
+        '<div class="note">Valuation uses today\'s rate + making charge + stone value.</div>' +
+        '<div class="right note" style="color:var(--ink-2)"><b>' + totalPieces + "</b> pieces · <b>" + totalNet.toFixed(1) + " g</b> net · <b>" + money(totalValue) + "</b></div>" +
+      "</div>" +
+    "</div>";
+  }
+
+  function itemForm(it) {
+    it = it || { sku: "", name: "", category: "Ring", metal: "Gold", purity: 22, gross: "", stoneWt: 0, makingPct: 10, qty: 1, stoneValue: 0 };
+    return '<form id="itemForm" autocomplete="off">' +
+      '<div class="form-grid">' +
+        '<div class="field"><label>SKU</label><input type="text" name="sku" value="' + esc(it.sku) + '" placeholder="RG-1003" required></div>' +
+        '<div class="field"><label>Item name</label><input type="text" name="name" value="' + esc(it.name) + '" placeholder="Diamond Solitaire Ring" required></div>' +
+        '<div class="field"><label>Category</label><select name="category">' + options(CATS, it.category) + "</select></div>" +
+        '<div class="field"><label>Metal</label><select name="metal">' + options(METALS, it.metal) + "</select></div>" +
+        '<div class="field"><label>Purity</label><input type="number" name="purity" step="0.5" min="0" value="' + esc(it.purity) + '"></div>' +
+        '<div class="field"><label>Gross weight (g)</label><input type="number" name="gross" step="0.01" min="0" value="' + esc(it.gross) + '" required></div>' +
+        '<div class="field"><label>Stone weight (g)</label><input type="number" name="stoneWt" step="0.01" min="0" value="' + esc(it.stoneWt) + '"></div>' +
+        '<div class="field"><label>Stone value (Rs)</label><input type="number" name="stoneValue" step="1" min="0" value="' + esc(it.stoneValue) + '"></div>' +
+        '<div class="field"><label>Making charge (%)</label><input type="number" name="makingPct" step="0.5" min="0" value="' + esc(it.makingPct) + '"></div>' +
+        '<div class="field"><label>Quantity in stock</label><input type="number" name="qty" step="1" min="0" value="' + esc(it.qty) + '"></div>' +
+      "</div>" +
+      '<p class="note" style="margin:12px 0 0">Value is calculated live: net weight × metal rate + making charge + stone value.</p>' +
+    "</form>";
+  }
+
+  /* ---------------- sales ---------------- */
+
+  function viewSales() {
+    var list = state.invoices.slice().sort(function (a, b) {
+      if (a.date === b.date) return a.no < b.no ? 1 : -1;
+      return a.date < b.date ? 1 : -1;
+    });
+    var sub = 0, tax = 0, total = 0;
+    list.forEach(function (inv) { var t = invoiceTotals(inv); sub += t.sub; tax += t.gst; total += t.total; });
+
+    return '<div class="card">' +
+      '<div class="toolbar">' +
+        '<div><h2>Invoices</h2><div class="note">Gold value, making charge and ' + num(state.settings.gst) + "% tax on one page</div></div>" +
+        '<div class="row-flex" style="margin-left:auto"><button class="btn gold" data-action="new-invoice">+ New invoice</button></div>' +
+      "</div>" +
+      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="r">Pieces</th><th class="r">Subtotal</th><th class="r">Tax</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>' +
+        list.map(function (inv) {
+          var t = invoiceTotals(inv);
+          var pieces = inv.lines.reduce(function (s, l) { return s + num(l.qty); }, 0);
+          return "<tr>" +
+            '<td class="strong">' + esc(inv.no) + "</td>" +
+            '<td class="muted small">' + esc(prettyDate(inv.date)) + "</td>" +
+            "<td>" + esc(customerName(inv.customerId)) + "</td>" +
+            '<td class="r num">' + pieces + "</td>" +
+            '<td class="r num">' + money(t.sub) + "</td>" +
+            '<td class="r num">' + money(t.gst) + "</td>" +
+            '<td class="r num strong">' + money(t.total) + "</td>" +
+            "<td>" + (inv.paid ? '<span class="badge ok">Paid</span>' : '<span class="badge low">Unpaid</span>') + "</td>" +
+            '<td class="r"><button class="linkbtn" data-action="view-invoice" data-no="' + esc(inv.no) + '">Open</button></td>' +
+            "</tr>";
+        }).join("") +
+        "</tbody></table></div>" : '<div class="empty">No invoices yet — create the first one above.</div>') +
+      '<div class="card-head" style="border-top:1px solid var(--line);border-bottom:0;padding-top:12px">' +
+        '<div class="note">' + list.length + " invoices</div>" +
+        '<div class="right note" style="color:var(--ink-2)">Subtotal <b>' + money(sub) + "</b> · Tax <b>" + money(tax) + "</b> · Total <b>" + money(total) + "</b></div>" +
+      "</div>" +
+    "</div>";
+  }
+
+  function syncDraftHeader() {
+    if (!draft) return;
+    var c = document.getElementById("invCustomer");
+    if (c) draft.customerId = c.value;
+    var d = document.getElementById("invDate");
+    if (d) draft.date = d.value || today();
+    var p = document.getElementById("invPaid");
+    if (p) draft.paid = p.checked;
+  }
+
+  function renderInvoiceModal() {
+    if (!draft) return;
+    var selected = draft._sel || (state.items[0] ? state.items[0].id : "");
+    var linesHtml = draft.lines.length ? draft.lines.map(function (l, i) {
+      return "<tr>" +
+        "<td>" + esc(l.name) + '<div class="small muted">' + esc(l.category) + "</div></td>" +
+        '<td class="r num">' + l.netWt.toFixed(2) + " g</td>" +
+        '<td class="r num">' + money(l.rate) + "/g</td>" +
+        '<td class="r num">' + num(l.qty) + "</td>" +
+        '<td class="r num">' + money(lineAmount(l)) + "</td>" +
+        '<td class="r"><button class="linkbtn" data-action="del-line" data-i="' + i + '" style="color:var(--red)">Remove</button></td>' +
+        "</tr>";
+    }).join("") : '<tr><td colspan="6" class="muted" style="text-align:center;padding:18px">No items added yet — pick a design and press Add.</td></tr>';
+
+    var t = { sub: 0, gst: 0, total: 0, gstRate: num(state.settings.gst) };
+    if (draft.lines.length) {
+      draft.lines.forEach(function (l) { t.sub += lineAmount(l); });
+      t.gst = Math.round(t.sub * t.gstRate / 100);
+      t.total = t.sub + t.gst;
+    }
+
+    var itemOptions = state.items.filter(function (it) { return num(it.qty) > 0; }).map(function (it) {
+      return '<option value="' + esc(it.id) + '"' + (it.id === selected ? " selected" : "") + ">" +
+        esc(it.name + " · " + it.sku + " · " + money(itemValue(it))) + "</option>";
+    }).join("");
+
+    var body = 
+      '<div class="form-grid">' +
+        '<div class="field"><label>Customer</label><select id="invCustomer">' +
+          options(state.customers, draft.customerId, function (c) { return c.name; }) + "</select></div>" +
+        '<div class="field"><label>Invoice date</label><input type="date" id="invDate" value="' + esc(draft.date) + '"></div>' +
+      "</div>" +
+      '<div class="divider"></div>' +
+      '<div class="row-flex" style="align-items:flex-end">' +
+        '<div class="field" style="flex:1;min-width:220px"><label>Add a design</label><select id="lineItem">' + itemOptions + "</select></div>" +
+        '<div class="field" style="width:110px"><label>Qty</label><input type="number" id="lineQty" value="1" min="1" step="1"></div>' +
+        '<button class="btn ghost" data-action="add-line">Add</button>' +
+      "</div>" +
+      (state.items.filter(function (it) { return num(it.qty) > 0; }).length ? "" : '<p class="note" style="margin-top:8px;color:var(--red)">Every design is out of stock. Add stock first.</p>') +
+      '<div class="divider"></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Item</th><th class="r">Net wt</th><th class="r">Rate</th><th class="r">Qty</th><th class="r">Amount</th><th></th></tr></thead><tbody>' + linesHtml + "</tbody></table></div>" +
+      '<div style="margin-top:14px;max-width:330px;margin-left:auto">' +
+        '<div class="totals"><span class="muted">Subtotal</span><span class="num">' + money(t.sub) + "</span></div>" +
+        '<div class="totals"><span class="muted">Tax (' + t.gstRate + "%)</span><span class=\"num\">" + money(t.gst) + "</span></div>" +
+        '<div class="totals grand"><span>Total</span><span class="num">' + money(t.total) + "</span></div>" +
+      "</div>";
+
+    var foot = '<label class="row-flex note" style="margin-right:auto;gap:7px"><input type="checkbox" id="invPaid"' + (draft.paid ? " checked" : "") + "> Paid in full</label>" +
+      '<button class="btn ghost" data-action="close-modal">Cancel</button>' +
+      '<button class="btn gold" data-action="save-invoice"' + (draft.lines.length ? "" : " disabled") + ">Save invoice</button>";
+
+    openModal("New invoice", body, foot, true);
+    draft._sel = selected;
+  }
+
+  /* ---------------- customers ---------------- */
+
+  function customerStats(id) {
+    var orders = 0, spent = 0, due = 0;
+    state.invoices.forEach(function (inv) {
+      if (inv.customerId !== id) return;
+      orders++;
+      var t = invoiceTotals(inv).total;
+      spent += t;
+      if (!inv.paid) due += t;
+    });
+    return { orders: orders, spent: spent, due: due };
+  }
+
+  function viewCustomers() {
+    var rows = state.customers.map(function (c) {
+      var s = customerStats(c.id);
+      return "<tr>" +
+        '<td><div class="strong">' + esc(c.name) + '</div><div class="small muted">' + esc(c.note || "—") + "</div></td>" +
+        "<td>" + esc(c.phone) + "</td>" +
+        "<td>" + esc(c.city) + "</td>" +
+        '<td class="r num">' + s.orders + "</td>" +
+        '<td class="r num">' + money(s.spent) + "</td>" +
+        '<td class="r num">' + (s.due ? '<span style="color:var(--red)">' + money(s.due) + "</span>" : '<span class="muted">—</span>') + "</td>" +
+        '<td class="r"><button class="linkbtn" data-action="edit-customer" data-id="' + esc(c.id) + '">Edit</button></td>' +
+        "</tr>";
+    }).join("");
+
+    return '<div class="card">' +
+      '<div class="toolbar"><div><h2>Customers</h2><div class="note">' + state.customers.length + " people on file</div></div>" +
+        '<div class="row-flex" style="margin-left:auto"><button class="btn ghost small" data-action="new-customer">+ Add customer</button></div></div>' +
+      (state.customers.length ? '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>City</th><th class="r">Orders</th><th class="r">Lifetime value</th><th class="r">Unpaid</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<div class="empty">No customers yet.</div>') +
+    "</div>";
+  }
+
+  function customerForm(c) {
+    c = c || { name: "", phone: "", city: "", note: "" };
+    return '<form id="customerForm" autocomplete="off"><div class="form-grid">' +
+      '<div class="field"><label>Full name</label><input type="text" name="name" value="' + esc(c.name) + '" required></div>' +
+      '<div class="field"><label>Phone</label><input type="text" name="phone" value="' + esc(c.phone) + '" placeholder="+977 …"></div>' +
+      '<div class="field"><label>City</label><input type="text" name="city" value="' + esc(c.city) + '"></div>' +
+      '<div class="field"><label>Note</label><input type="text" name="note" value="' + esc(c.note) + '" placeholder="Preferences, sizes, occasions"></div>' +
+      "</div></form>";
+  }
+
+  /* ---------------- rates ---------------- */
+
+  function viewRates() {
+    var r = state.rates;
+    var hires = r.history.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+
+    return '<div class="grid cols-2">' +
+      '<div class="card"><div class="card-head"><div><h2>Rate per gram</h2><div class="hint">Used for every valuation and invoice line</div></div></div>' +
+        '<div class="pad"><form id="ratesForm" autocomplete="off">' +
+          '<div class="form-grid">' +
+            '<div class="field full"><label>Effective date</label><input type="date" name="date" value="' + esc(r.date) + '"></div>' +
+            '<div class="field"><label>Gold 24K (Rs/g)</label><input type="number" name="gold24" step="1" min="0" value="' + esc(r.gold24) + '"></div>' +
+            '<div class="field"><label>Gold 22K (Rs/g)</label><input type="number" name="gold22" step="1" min="0" value="' + esc(r.gold22) + '"></div>' +
+            '<div class="field"><label>Gold 18K (Rs/g)</label><input type="number" name="gold18" step="1" min="0" value="' + esc(r.gold18) + '"></div>' +
+            '<div class="field"><label>Platinum (Rs/g)</label><input type="number" name="platinum" step="1" min="0" value="' + esc(r.platinum) + '"></div>' +
+            '<div class="field"><label>Silver (Rs/g)</label><input type="number" name="silver" step="0.5" min="0" value="' + esc(r.silver) + '"></div>' +
+            '<div class="field"><label>Tax on invoices (%)</label><input type="number" name="gst" step="0.5" min="0" value="' + esc(state.settings.gst) + '"></div>' +
+          "</div>" +
+          '<p class="pill-note" style="margin:14px 0 0">Sample rates. Your shop sets these from the day\'s board — every value in the app recalculates the moment you save.</p>' +
+          '<div style="margin-top:14px"><button class="btn gold" type="submit">Save rates</button></div>' +
+        "</form></div></div>" +
+      '<div class="card"><div class="card-head"><div><h2>Shop details</h2><div class="hint">Printed on invoices</div></div></div>' +
+        '<div class="pad"><form id="shopForm" autocomplete="off">' +
+          '<div class="field" style="margin-bottom:12px"><label>Shop name</label><input type="text" name="company" value="' + esc(state.settings.company) + '" required></div>' +
+          '<div class="field" style="margin-bottom:12px"><label>Address</label><input type="text" name="address" value="' + esc(state.settings.address) + '"></div>' +
+          '<div class="field" style="margin-bottom:14px"><label>PAN / VAT no.</label><input type="text" name="pan" value="' + esc(state.settings.pan) + '"></div>' +
+          '<button class="btn" type="submit">Save shop details</button>' +
+        "</form></div></div>" +
+      "</div>" +
+
+      '<div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Rate history</h2><div class="hint">Every saved update, newest first</div></div></div>' +
+      (hires.length ? '<div class="table-wrap"><table><thead><tr><th>Date</th><th class="r">24K</th><th class="r">22K</th><th class="r">18K</th><th class="r">Platinum</th><th class="r">Silver</th></tr></thead><tbody>' +
+        hires.map(function (h) {
+          return '<tr><td class="strong">' + esc(prettyDate(h.date)) + "</td>" +
+            '<td class="r num">' + money(h.gold24) + "</td>" +
+            '<td class="r num">' + money(h.gold22) + "</td>" +
+            '<td class="r num">' + money(h.gold18) + "</td>" +
+            '<td class="r num">' + money(h.platinum) + "</td>" +
+            '<td class="r num">' + money(h.silver) + "</td></tr>";
+        }).join("") + "</tbody></table></div>" : '<div class="empty">No rate changes recorded.</div>') +
+      "</div>";
+  }
+
+  /* ---------------- reports ---------------- */
+
+  function viewReports() {
+    var byCat = {}, gst = 0, revenue = 0;
+    state.invoices.forEach(function (inv) {
+      var t = invoiceTotals(inv);
+      revenue += t.total;
+      gst += t.gst;
+      inv.lines.forEach(function (l) {
+        byCat[l.category] = (byCat[l.category] || 0) + lineAmount(l);
+      });
+    });
+    var catRows = Object.keys(byCat).map(function (k) { return { label: k, value: byCat[k] }; })
+      .sort(function (a, b) { return b.value - a.value; });
+
+    var byCustomer = {};
+    state.invoices.forEach(function (inv) {
+      byCustomer[inv.customerId] = (byCustomer[inv.customerId] || 0) + invoiceTotals(inv).total;
+    });
+    var custRows = Object.keys(byCustomer).map(function (k) { return { label: customerName(k), value: byCustomer[k] }; })
+      .sort(function (a, b) { return b.value - a.value; }).slice(0, 5);
+
+    var stockVal = 0;
+    state.items.forEach(function (it) { stockVal += itemValue(it) * num(it.qty); });
+
+    var monthly = {};
+    state.invoices.forEach(function (inv) {
+      var k = inv.date.slice(0, 7);
+      monthly[k] = (monthly[k] || 0) + invoiceTotals(inv).total;
+    });
+    var monthRows = Object.keys(monthly).sort().reverse().map(function (k) {
+      var p = k.split("-");
+      var lab = new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+      return { label: lab, value: monthly[k] };
+    });
+
+    return '<div class="grid cols-4">' +
+        kpi("Revenue booked", money(revenue), state.invoices.length + " invoices") +
+        kpi("Tax collected", money(gst), num(state.settings.gst) + "% on invoice value") +
+        kpi("Stock at today\'s rate", money(stockVal), state.items.length + " designs") +
+        kpi("Average invoice", money(state.invoices.length ? revenue / state.invoices.length : 0), "all time") +
+      "</div>" +
+
+      '<div class="grid cols-2" style="margin-top:16px">' +
+        '<div class="card"><div class="card-head"><div><h2>Sales by category</h2><div class="hint">Invoice value before tax</div></div></div><div class="pad">' + hbars(catRows) + "</div></div>" +
+        '<div class="card"><div class="card-head"><div><h2>Top customers</h2><div class="hint">Lifetime spend</div></div></div><div class="pad">' + hbars(custRows) + "</div></div>" +
+      "</div>" +
+
+      '<div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Monthly revenue</h2><div class="hint">Invoice totals including tax</div></div></div>' +
+        (monthRows.length ? '<div class="pad">' + hbars(monthRows) + "</div>" : '<div class="empty">No sales recorded yet.</div>') +
+      "</div>";
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Invoice document (view / print)
+   * ------------------------------------------------------------------ */
+
+  function invoiceDocument(inv) {
+    var t = invoiceTotals(inv);
+    var c = customerById(inv.customerId);
+    var s = state.settings;
+    return '<div class="inv">' +
+      '<div class="inv-head"><div><h2>' + esc(s.company) + "</h2>" +
+        '<div class="muted">' + esc(s.address) + (s.pan ? "<br>PAN/VAT: " + esc(s.pan) : "") + "</div></div>" +
+        '<div style="text-align:right"><div style="font-size:15px;font-weight:700;letter-spacing:.06em">TAX INVOICE</div>' +
+        '<div class="muted">' + esc(inv.no) + "<br>" + esc(prettyDate(inv.date)) + "</div></div></div>" +
+      '<div style="display:flex;justify-content:space-between;gap:20px;margin-bottom:14px">' +
+        "<div><div class=\"muted\" style=\"font-size:11px;text-transform:uppercase;letter-spacing:.08em\">Billed to</div>" +
+        "<div style=\"font-weight:600;margin-top:3px\">" + esc(c ? c.name : "Walk-in customer") + "</div>" +
+        '<div class="muted">' + esc(c ? c.phone : "") + (c && c.city ? " · " + esc(c.city) : "") + "</div></div>" +
+        '<div style="text-align:right">' + (inv.paid ? '<span class="stamp">PAID</span>' : '<span class="stamp" style="border-color:#a9433a;color:#a9433a">UNPAID</span>') + "</div>" +
+      "</div>" +
+      '<table><thead><tr><th>Description</th><th class="r">Net wt</th><th class="r">Rate/g</th><th class="r">Making</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>' +
+        inv.lines.map(function (l) {
+          return "<tr><td>" + esc(l.name) + "<br><span class=\"muted\" style=\"font-size:11px\">" + esc(l.category) + "</span></td>" +
+            '<td class="r">' + l.netWt.toFixed(2) + " g</td>" +
+            '<td class="r">' + money(l.rate) + "</td>" +
+            '<td class="r">' + num(l.makingPct) + "%</td>" +
+            '<td class="r">' + num(l.qty) + "</td>" +
+            '<td class="r">' + money(lineAmount(l)) + "</td></tr>";
+        }).join("") +
+      "</tbody><tfoot>" +
+        '<tr><td colspan="5" class="r muted">Subtotal</td><td class="r">' + money(t.sub) + "</td></tr>" +
+        '<tr><td colspan="5" class="r muted">Tax (' + t.gstRate + "%)</td><td class=\"r\">" + money(t.gst) + "</td></tr>" +
+        '<tr class="grand"><td colspan="5" class="r">Total payable</td><td class="r">' + money(t.total) + "</td></tr>" +
+      "</tfoot></table>" +
+      '<p class="muted" style="margin-top:18px;font-size:11px">Goods once sold are exchangeable within 7 days with this invoice. Hallmarking and purity as stated on the tag.</p>' +
+    "</div>";
+  }
+
+  function openInvoice(no) {
+    var inv = null;
+    state.invoices.forEach(function (i) { if (i.no === no) inv = i; });
+    if (!inv) return;
+    var doc = invoiceDocument(inv);
+    document.getElementById("print-area").innerHTML = doc;
+    openModal("Invoice " + inv.no, doc, '<button class="btn ghost" data-action="close-modal">Close</button><button class="btn" data-action="print">Print</button>', true);
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Events
+   * ------------------------------------------------------------------ */
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-action]");
+    if (!el) return;
+    var a = el.getAttribute("data-action");
+
+    if (a === "close-modal") { closeModal(); return; }
+    if (a === "print") { window.print(); return; }
+    if (a === "go") { location.hash = "#" + el.getAttribute("data-view"); return; }
+    if (a === "reset") {
+      if (confirm("Replace everything with the sample data? Your entries in this browser will be deleted.")) {
+        state = seed(); save(); ui.q = ""; ui.cat = "All"; render(); toast("Sample data restored");
+      }
+      return;
+    }
+
+    if (a === "new-item") { editingId = null; openModal("Add stock", itemForm(null), '<button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn gold" data-action="save-item">Save item</button>'); return; }
+    if (a === "edit-item") {
+      editingId = el.getAttribute("data-id");
+      var it = itemById(editingId);
+      if (!it) return;
+      openModal("Edit " + it.name, itemForm(it), '<button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn gold" data-action="save-item">Save changes</button>');
+      return;
+    }
+    if (a === "del-item") {
+      var id = el.getAttribute("data-id");
+      var target = itemById(id);
+      if (!target) return;
+      if (confirm("Delete " + target.name + " from inventory?")) {
+        state.items = state.items.filter(function (x) { return x.id !== id; });
+        save(); render(); toast("Item deleted");
+      }
+      return;
+    }
+    if (a === "save-item") {
+      var f = document.getElementById("itemForm");
+      if (!f.reportValidity()) return;
+      var d = new FormData(f);
+      var rec = {
+        sku: String(d.get("sku") || "").trim(),
+        name: String(d.get("name") || "").trim(),
+        category: d.get("category"),
+        metal: d.get("metal"),
+        purity: num(d.get("purity")),
+        gross: num(d.get("gross")),
+        stoneWt: num(d.get("stoneWt")),
+        stoneValue: num(d.get("stoneValue")),
+        makingPct: num(d.get("makingPct")),
+        qty: Math.max(0, Math.round(num(d.get("qty"))))
+      };
+      if (!rec.name || !rec.sku) return;
+      if (editingId) {
+        var cur = itemById(editingId);
+        if (cur) Object.keys(rec).forEach(function (k) { cur[k] = rec[k]; });
+        toast("Item updated");
+      } else {
+        rec.id = "it_" + rec.sku.toLowerCase() + "_" + Math.random().toString(36).slice(2, 6);
+        state.items.unshift(rec);
+        toast("Item added");
+      }
+      save(); closeModal(); render();
+      return;
+    }
+
+    if (a === "new-invoice") {
+      draft = { customerId: state.customers[0] ? state.customers[0].id : "", date: today(), lines: [], paid: true, _sel: null };
+      renderInvoiceModal();
+      return;
+    }
+    if (a === "add-line") {
+      if (!draft) return;
+      syncDraftHeader();
+      var sel = document.getElementById("lineItem");
+      var qtyEl = document.getElementById("lineQty");
+      var it2 = itemById(sel.value);
+      var qty = Math.max(1, Math.round(num(qtyEl.value)));
+      if (!it2) return;
+      var already = draft.lines.reduce(function (s, l) { return l.itemId === it2.id ? s + num(l.qty) : s; }, 0);
+      if (already + qty > num(it2.qty)) { toast("Only " + it2.qty + " in stock for " + it2.name); return; }
+      draft.lines.push({
+        itemId: it2.id, name: it2.name, category: it2.category,
+        netWt: netWt(it2), rate: rateOf(it2), makingPct: num(it2.makingPct),
+        stoneValue: num(it2.stoneValue), qty: qty
+      });
+      draft._sel = it2.id;
+      renderInvoiceModal();
+      return;
+    }
+    if (a === "del-line") {
+      if (!draft) return;
+      syncDraftHeader();
+      draft.lines.splice(num(el.getAttribute("data-i")), 1);
+      renderInvoiceModal();
+      return;
+    }
+    if (a === "save-invoice") {
+      if (!draft || !draft.lines.length) return;
+      var custEl = document.getElementById("invCustomer");
+      var dateEl = document.getElementById("invDate");
+      var paidEl = document.getElementById("invPaid");
+      var no = "INV-" + String(state.invoices.length + 1).padStart(4, "0");
+      draft.lines.forEach(function (l) {
+        var it3 = itemById(l.itemId);
+        if (it3) it3.qty = Math.max(0, num(it3.qty) - num(l.qty));
+      });
+      var sub = 0;
+      draft.lines.forEach(function (l) { sub += lineAmount(l); });
+      var gst = Math.round(sub * num(state.settings.gst) / 100);
+      state.invoices.push({
+        no: no, date: dateEl ? dateEl.value || today() : today(),
+        customerId: custEl ? custEl.value : "",
+        lines: draft.lines.slice(), paid: paidEl ? paidEl.checked : true,
+        gstRate: num(state.settings.gst), total: sub + gst
+      });
+      save(); closeModal(); render(); toast(no + " saved");
+      return;
+    }
+    if (a === "view-invoice") { openInvoice(el.getAttribute("data-no")); return; }
+
+    if (a === "new-customer") {
+      editingId = null;
+      openModal("Add customer", customerForm(null), '<button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn gold" data-action="save-customer">Save customer</button>');
+      return;
+    }
+    if (a === "edit-customer") {
+      editingId = el.getAttribute("data-id");
+      var c = customerById(editingId);
+      if (!c) return;
+      openModal("Edit " + c.name, customerForm(c), '<button class="btn ghost" data-action="close-modal">Cancel</button><button class="btn gold" data-action="save-customer">Save changes</button>');
+      return;
+    }
+    if (a === "save-customer") {
+      var cf = document.getElementById("customerForm");
+      if (!cf.reportValidity()) return;
+      var cd = new FormData(cf);
+      var rec2 = {
+        name: String(cd.get("name") || "").trim(),
+        phone: String(cd.get("phone") || "").trim(),
+        city: String(cd.get("city") || "").trim(),
+        note: String(cd.get("note") || "").trim()
+      };
+      if (!rec2.name) return;
+      if (editingId) {
+        var curC = customerById(editingId);
+        if (curC) Object.keys(rec2).forEach(function (k) { curC[k] = rec2[k]; });
+        toast("Customer updated");
+      } else {
+        rec2.id = "c_" + Math.random().toString(36).slice(2, 8);
+        rec2.joined = today();
+        state.customers.unshift(rec2);
+        toast("Customer added");
+      }
+      save(); closeModal(); render();
+      return;
+    }
+  });
+
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+
+    if (f.id === "ratesForm") {
+      e.preventDefault();
+      var d = new FormData(f);
+      state.rates.date = String(d.get("date") || today());
+      state.rates.gold24 = num(d.get("gold24"));
+      state.rates.gold22 = num(d.get("gold22"));
+      state.rates.gold18 = num(d.get("gold18"));
+      state.rates.platinum = num(d.get("platinum"));
+      state.rates.silver = num(d.get("silver"));
+      state.settings.gst = num(d.get("gst"));
+      state.rates.history.push({
+        date: state.rates.date, gold24: state.rates.gold24, gold22: state.rates.gold22,
+        gold18: state.rates.gold18, platinum: state.rates.platinum, silver: state.rates.silver
+      });
+      save(); render(); toast("Rates saved — valuations updated");
+      return;
+    }
+
+    if (f.id === "shopForm") {
+      e.preventDefault();
+      var sd = new FormData(f);
+      state.settings.company = String(sd.get("company") || "").trim() || "PRAKASH JYASA PASA";
+      state.settings.address = String(sd.get("address") || "").trim();
+      state.settings.pan = String(sd.get("pan") || "").trim();
+      save(); render(); toast("Shop details saved");
+      return;
+    }
+  });
+
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "invSearch") {
+      ui.q = e.target.value;
+      var pos = e.target.selectionStart;
+      render();
+      var again = document.getElementById("invSearch");
+      if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) {} }
+    }
+  });
+
+  document.addEventListener("change", function (e) {
+    if (e.target.id === "invCat") { ui.cat = e.target.value; render(); }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      var open = document.getElementById("backdrop").classList.contains("open");
+      if (open) closeModal();
+    }
+  });
+
+  window.addEventListener("hashchange", route);
+
+  function route() {
+    var h = (location.hash || "#dashboard").replace("#", "");
+    if (!TITLES[h]) h = "dashboard";
+    ui.view = h;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+
+  /* ------------------------------------------------------------------ *
+   *  Excel theme layer — range decoration, formula bar, status bar
+   * ------------------------------------------------------------------ */
+
+  function colLetter(i) {
+    var s = "", n = i + 1;
+    while (n > 0) {
+      var r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  function decorateTables() {
+    var host = document.getElementById("view");
+    if (!host) return;
+    var tables = host.querySelectorAll("table");
+    Array.prototype.forEach.call(tables, function (tbl) {
+      if (tbl.getAttribute("data-range") === "1") return;
+      tbl.setAttribute("data-range", "1");
+      tbl.classList.add("range");
+      var head = tbl.tHead;
+      if (!head || !head.rows.length) return;
+      var count = head.rows[0].cells.length;
+
+      // column letters
+      var letters = document.createElement("tr");
+      letters.className = "letters";
+      var corner = document.createElement("th");
+      corner.className = "corner";
+      letters.appendChild(corner);
+      for (var i = 0; i < count; i++) {
+        var th = document.createElement("th");
+        th.className = "letter";
+        th.textContent = colLetter(i);
+        letters.appendChild(th);
+      }
+      head.insertBefore(letters, head.rows[0]);
+
+      // corner cell on the label row so columns line up
+      Array.prototype.forEach.call(head.rows, function (row, idx) {
+        if (idx === 0) return;
+        var c = document.createElement("th");
+        c.className = "rownum";
+        row.insertBefore(c, row.cells[0]);
+      });
+
+      // row numbers
+      var body = tbl.tBodies[0];
+      if (!body) return;
+      Array.prototype.forEach.call(body.rows, function (tr, idx) {
+        var n = document.createElement("th");
+        n.className = "rownum";
+        n.textContent = idx + 2;
+        var first = tr.cells[0];
+        if (first && (first.colSpan || 1) > 1) first.colSpan = (first.colSpan || 1) + 1;
+        tr.insertBefore(n, first || null);
+      });
+    });
+  }
+
+  function snapshot() {
+    var stockVal = 0, pieces = 0, designs = 0;
+    state.items.forEach(function (it) {
+      stockVal += itemValue(it) * num(it.qty);
+      pieces += num(it.qty);
+      designs++;
+    });
+    var revenue = 0, tax = 0, unpaid = 0, todaySales = 0, monthSales = 0;
+    var mp = today().slice(0, 7);
+    state.invoices.forEach(function (inv) {
+      var t = invoiceTotals(inv);
+      revenue += t.total;
+      tax += t.gst;
+      if (!inv.paid) unpaid += t.total;
+      if (inv.date === today()) todaySales += t.total;
+      if (inv.date.slice(0, 7) === mp) monthSales += t.total;
+    });
+    return {
+      stockVal: stockVal, pieces: pieces, designs: designs,
+      revenue: revenue, tax: tax, unpaid: unpaid,
+      todaySales: todaySales, monthSales: monthSales,
+      invoices: state.invoices.length, customers: state.customers.length
+    };
+  }
+
+  function afterRender() {
+    decorateTables();
+    updateChrome();
+  }
+
+  function updateChrome() {
+    var t = snapshot();
+    var nameEl = document.getElementById("nameBox");
+    var fxEl = document.getElementById("fxText");
+    var statEl = document.getElementById("statusStats");
+    var leftEl = document.getElementById("statusLeft");
+    var v = ui.view;
+    var name = "Dashboard", fx = "", stat = "";
+
+    if (v === "dashboard") {
+      name = "Dashboard";
+      fx = '=TODAY() → ' + prettyDate(today());
+      stat = "Today " + money(t.todaySales) + " · This month " + money(t.monthSales) + " · " + t.invoices + " invoices";
+    } else if (v === "inventory") {
+      name = "Inventory";
+      fx = '=SUM(Stock!M2:M' + (t.designs + 1) + ') → ' + money(t.stockVal);
+      stat = t.designs + " designs · " + t.pieces + " pieces · " + money(t.stockVal) + " at today's rate";
+    } else if (v === "sales") {
+      name = "Sales";
+      fx = '=SUM(Sales!G2:G' + (t.invoices + 1) + ') → ' + money(t.revenue);
+      stat = t.invoices + " invoices · " + money(t.revenue) + " billed · " + money(t.unpaid) + " unpaid";
+    } else if (v === "customers") {
+      name = "Customers";
+      fx = '=COUNTA(Customers!A2:A' + (t.customers + 1) + ') → ' + t.customers + " people";
+      stat = t.customers + " customers · " + money(t.unpaid) + " unpaid";
+    } else if (v === "rates") {
+      name = "Rates";
+      fx = '=VLOOKUP("22K",Rates!A:B,2,FALSE) → ' + money(state.rates.gold22) + "/g";
+      stat = "24K " + money(state.rates.gold24) + "/g · 22K " + money(state.rates.gold22) + "/g · tax " + num(state.settings.gst) + "%";
+    } else {
+      name = "Reports";
+      fx = '=SUM(Sales!F2:F' + (t.invoices + 1) + ') → ' + money(t.tax);
+      stat = "Revenue " + money(t.revenue) + " · tax " + money(t.tax) + " · stock " + money(t.stockVal);
+    }
+
+    if (nameEl) nameEl.textContent = name;
+    if (fxEl) fxEl.textContent = fx;
+    if (statEl) statEl.innerHTML = esc(stat);
+    if (leftEl) leftEl.textContent = "Ready";
+  }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-rb]") : null;
+    if (!b) return;
+    if (b.getAttribute("data-rb") === "refresh") {
+      render();
+      toast("Sheet recalculated");
+    }
+  });
+
+  /* ------------------------------------------------------------------ *
+   *  Boot
+   * ------------------------------------------------------------------ */
+
+  state = load();
+  var fresh = !state;
+  if (!state) state = seed();
+  else if (state.settings && /^aurum jewellers$/i.test(String(state.settings.company || "").trim())) {
+    state.settings.company = "PRAKASH JYASA PASA";
+    save();
+  }
+
+  // repair anything missing from an older save
+  if (!state.settings) state.settings = { company: "PRAKASH JYASA PASA", address: "", pan: "", gst: 3 };
+  if (!state.settings.address || state.settings.address === "Durbar Marg, Kathmandu 44600") state.settings.address = "";
+  if (state.settings.pan === "601234567") state.settings.pan = "";
+  if (!state.rates.history) state.rates.history = [];
+  state.items.forEach(function (it) { if (it.stoneValue == null) it.stoneValue = 0; });
+
+  if (fresh) save();
+  route();
+})();
+</script>
+</body>
+</html>
