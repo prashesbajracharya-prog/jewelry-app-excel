@@ -961,11 +961,13 @@
   /* ---------------- dashboard ---------------- */
 
   function viewDashboard() {
-    var todaySales = 0, monthSales = 0, monthCount = 0, outstanding = 0;
+    var totalAll = 0, taxAll = 0, monthSales = 0, monthCount = 0, outstanding = 0;
     var monthPrefix = today().slice(0, 7);
     state.invoices.forEach(function (inv) {
-      var tt = invoiceTotals(inv).total;
-      if (inv.date === today()) todaySales += tt;
+      var t = invoiceTotals(inv);
+      var tt = t.total;
+      totalAll += tt;
+      taxAll += t.gst;
       if (inv.date.slice(0, 7) === monthPrefix) { monthSales += tt; monthCount++; }
       if (!inv.paid) outstanding += tt;
     });
@@ -987,8 +989,10 @@
       .sort(function (a, b) { return b.value - a.value; }).slice(0, 5);
 
     return '' +
-      '<div class="grid cols-4">' +
-        kpi("Today\'s sales", money(todaySales), countInvoicesToday() + (countInvoicesToday() === 1 ? " invoice today" : " invoices today")) +
+      '<div class="grid cols-3">' +
+        kpi("Total sales with tax", money(totalAll), state.invoices.length + (state.invoices.length === 1 ? " invoice" : " invoices") + " · all time") +
+        kpi("Tax amount", money(taxAll), num(state.settings.gst) + "% collected on invoice value") +
+        kpi("Sales without tax", money(totalAll - taxAll), "gross value before tax") +
         kpi("This month", money(monthSales), monthCount + " invoices · " + money(outstanding) + " unpaid") +
         kpi("Stock on hand", money(stockValue), stockPieces + " pieces · " + state.items.length + " designs") +
         kpi("Needs restocking", String(low.length), low.length ? "designs at 2 pieces or fewer" : "all designs healthy") +
@@ -1024,10 +1028,6 @@
             }).join("") + "</tbody></table></div>" : '<div class="empty">Every design has stock. Good.</div>') +
         "</div>" +
       "</div>";
-  }
-
-  function countInvoicesToday() {
-    return state.invoices.filter(function (i) { return i.date === today(); }).length;
   }
 
   function kpi(label, value, meta) {
@@ -2087,5 +2087,5 @@
   route();
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c7636a3888b216',t:'MTc5NzY5MzU5NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c7636a3888b216',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
