@@ -581,6 +581,135 @@
     return d.toLocaleDateString("en-GB", { weekday: "short" });
   }
 
+  /* ---- Bikram Sambat (Nepali) date ----
+   * Month lengths are set each year by Nepal's calendar committee — there is
+   * no formula, only a lookup table (BS 2000–2090, MIT dataset cross-checked
+   * against four independent tables). Epoch: 2000-01-01 BS = 1943-04-14 AD. */
+  var BS_MONTH_DAYS = [
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2000
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2001
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2002
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2003
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2004
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2005
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2006
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2007
+    [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31], // 2008
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2009
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2010
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2011
+    [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2012
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2013
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2014
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2015
+    [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2016
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2017
+    [31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2018
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2019
+    [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2020
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2021
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2022
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2023
+    [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2024
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2025
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2026
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2027
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2028
+    [31, 31, 32, 31, 32, 30, 30, 29, 30, 29, 30, 30], // 2029
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2030
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2031
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2032
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2033
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2034
+    [30, 32, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31], // 2035
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2036
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2037
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2038
+    [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2039
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2040
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2041
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2042
+    [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30], // 2043
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2044
+    [31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2045
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2046
+    [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2047
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2048
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2049
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2050
+    [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2051
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2052
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2053
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2054
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2055
+    [31, 31, 32, 31, 32, 30, 30, 29, 30, 29, 30, 30], // 2056
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2057
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2058
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2059
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2060
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2061
+    [30, 32, 31, 32, 31, 31, 29, 30, 29, 30, 29, 31], // 2062
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2063
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2064
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2065
+    [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31], // 2066
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2067
+    [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2068
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2069
+    [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2070
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2071
+    [31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30], // 2072
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31], // 2073
+    [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2074
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2075
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2076
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2077
+    [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30], // 2078
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2079
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30], // 2080
+    [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31], // 2081
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2082
+    [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30], // 2083
+    [31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30, 30], // 2084
+    [31, 32, 31, 32, 30, 31, 30, 30, 29, 30, 30, 30], // 2085
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 30, 30], // 2086
+    [31, 31, 32, 31, 31, 31, 30, 30, 29, 30, 30, 30], // 2087
+    [30, 31, 32, 32, 30, 31, 30, 30, 29, 30, 30, 30], // 2088
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 30, 30], // 2089
+    [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 30, 30]  // 2090
+  ];
+  var BS_MIN_YEAR = 2000;
+  var BS_MONTHS = ["Baishakh", "Jestha", "Ashadh", "Shrawan", "Bhadra", "Ashwin",
+                   "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra"];
+
+  function adToBs(iso) {
+    var p = String(iso || "").split("-");
+    if (p.length !== 3) return null;
+    var utc = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+    var days = Math.round((utc - Date.UTC(1943, 3, 14)) / 86400000);
+    if (!isFinite(days) || days < 0) return null;
+    var y = 0;
+    while (y < BS_MONTH_DAYS.length) {
+      var row = BS_MONTH_DAYS[y], yLen = 0;
+      for (var i = 0; i < 12; i++) yLen += row[i];
+      if (days < yLen) break;
+      days -= yLen;
+      y++;
+    }
+    if (y >= BS_MONTH_DAYS.length) return null;
+    var r = BS_MONTH_DAYS[y], m = 0;
+    while (m < 12 && days >= r[m]) { days -= r[m]; m++; }
+    if (m > 11) return null;
+    return { year: BS_MIN_YEAR + y, month: m + 1, day: days + 1 };
+  }
+
+  function bsLabel(iso) {
+    var bs = adToBs(iso);
+    if (!bs) return "—";
+    return bs.year + "/" + String(bs.month).padStart(2, "0") + "/" + String(bs.day).padStart(2, "0") +
+      " · " + BS_MONTHS[bs.month - 1] + " " + bs.day;
+  }
+
   /* ---- domain maths ---- */
 
   function netWt(it) { return Math.max(0, num(it.gross) - num(it.stoneWt)); }
@@ -866,10 +995,10 @@
         '<button type="button" data-unit="10g" class="' + (unit === "10g" ? "on" : "") + '">10g</button>' +
         '<button type="button" data-unit="tola" class="' + (unit === "tola" ? "on" : "") + '">Tola</button>' +
       "</div>" +
-      '<div class="rate-item" data-edit-rate="gold22" title="Tap to edit the Gold rate">' + RATE_ICONS.gold +
+      '<div class="rate-item" data-edit-rate="gold24" title="Tap to edit the Gold 24K rate">' + RATE_ICONS.gold +
         '<div><div class="rate-top"><span class="rate-name">Gold</span>' +
-        trend(r.gold22, prev && prev.gold22) + "</div>" +
-        '<div class="rate-price"><span class="cur">Nrs</span><b>' + price(r.gold22) + "</b></div></div>" +
+        trend(r.gold24, prev && prev.gold24) + "</div>" +
+        '<div class="rate-price"><span class="cur">Nrs</span><b>' + price(r.gold24) + "</b></div></div>" +
         '<span class="rate-edit" aria-hidden="true">✎</span>' +
       "</div>" +
       '<div class="rate-sep"></div>' +
@@ -882,17 +1011,20 @@
   }
 
   function openRateModal(field) {
-    field = field === "silver" ? "silver" : "gold22";
-    var label = field === "silver" ? "Silver" : "Gold 22K";
+    field = field === "silver" ? "silver" : "gold24";
+    var label = field === "silver" ? "Silver" : "Gold 24K";
     var cur = num(state.rates[field]);
     var body = '<form id="rateEditForm" autocomplete="off">' +
       '<div class="form-grid">' +
-        '<div class="field"><label>Effective date</label><input type="date" name="date" value="' + esc(state.rates.date || today()) + '"></div>' +
+        '<div class="field"><label>Effective date</label><input type="date" name="date" value="' + esc(state.rates.date || today()) + '">' +
+          '<div class="small muted" id="bsDate" style="margin-top:4px"></div></div>' +
         '<div class="field"><label>' + esc(label) + ' rate (Rs per gram)</label>' +
           '<input type="number" name="rate" step="0.5" min="0" inputmode="decimal" value="' + cur + '" required></div>' +
       "</div>" +
-      '<div class="totals" style="margin-top:12px"><span class="muted">10 g / tola equivalents</span>' +
-        '<span id="ratePreview" class="num"></span></div>' +
+      '<div style="margin-top:12px">' +
+        '<div class="totals"><span class="muted">10 gm -</span><span id="prev10g" class="num strong"></span></div>' +
+        '<div class="totals"><span class="muted">1 tola -</span><span id="prevTola" class="num strong"></span></div>' +
+      "</div>" +
       '<p class="pill-note" style="margin:12px 0 0">Saved into rate history — every valuation, invoice and stock figure recalculates immediately.</p>' +
     "</form>";
     var foot = '<button class="btn ghost" data-action="close-modal">Cancel</button>' +
@@ -904,11 +1036,15 @@
   function rateEditPreview() {
     var f = document.getElementById("rateEditForm");
     if (!f) return;
-    var v = num(new FormData(f).get("rate"));
-    var el = document.getElementById("ratePreview");
-    if (!el) return;
+    var d = new FormData(f);
+    var v = num(d.get("rate"));
     function fmt(x) { return x.toLocaleString("en-IN", { maximumFractionDigits: 1 }); }
-    el.textContent = "Rs " + fmt(v * 10) + "  ·  Rs " + fmt(v * TOLA_GRAMS);
+    var g = document.getElementById("prev10g");
+    if (g) g.textContent = "Rs " + fmt(v * 10);
+    var t = document.getElementById("prevTola");
+    if (t) t.textContent = "Rs " + fmt(v * TOLA_GRAMS);
+    var bs = document.getElementById("bsDate");
+    if (bs) bs.textContent = "Nepali date: " + bsLabel(String(d.get("date") || ""));
   }
 
   /* ------------------------------------------------------------------ *
@@ -1565,7 +1701,7 @@
       var rf = document.getElementById("rateEditForm");
       if (!rf || !rf.reportValidity()) return;
       var rd = new FormData(rf);
-      var field = el.getAttribute("data-field") === "silver" ? "silver" : "gold22";
+      var field = el.getAttribute("data-field") === "silver" ? "silver" : "gold24";
       var rv = num(rd.get("rate"));
       if (rv <= 0) { toast("Enter a rate above zero."); return; }
       state.rates[field] = rv;
@@ -1642,7 +1778,8 @@
   });
 
   document.addEventListener("input", function (e) {
-    if (e.target && e.target.name === "rate" && document.getElementById("rateEditForm")) rateEditPreview();
+    if (!e.target || !document.getElementById("rateEditForm")) return;
+    if (e.target.name === "rate" || e.target.name === "date") rateEditPreview();
   });
 
   document.addEventListener("keydown", function (e) {
@@ -2087,5 +2224,6 @@
   route();
 })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c7decd8fd9b6c0',t:'MTc5NzY5ODY0OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c7decd8fd9b6c0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
+
