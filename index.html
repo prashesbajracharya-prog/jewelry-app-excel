@@ -410,9 +410,9 @@
           <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M3 4v5h5"/></svg>
           Refresh
         </button>
-        <button class="rbtn" data-action="reset" title="Reset to sample data">
+        <button class="rbtn" data-action="reset" title="Clear all data in this browser">
           <svg viewBox="0 0 24 24"><path d="M6 4v6h6"/><path d="M6 10a8 8 0 1 1-1 6"/></svg>
-          Reset data
+          Clear data
         </button>
       </div>
       <div class="glabel">Workbook</div>
@@ -587,7 +587,8 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  Seed data (clearly a sample — edit or reset from the sidebar)
+   *  Seed data — shown only on the very first visit.
+   *  "Clear data" in the ribbon wipes everything back to empty sheets.
    * ------------------------------------------------------------------ */
 
   function seed() {
@@ -1265,8 +1266,14 @@
     if (a === "print") { window.print(); return; }
     if (a === "go") { location.hash = "#" + el.getAttribute("data-view"); return; }
     if (a === "reset") {
-      if (confirm("Replace everything with the sample data? Your entries in this browser will be deleted.")) {
-        state = seed(); save(); ui.q = ""; ui.cat = "All"; render(); toast("Sample data restored");
+      if (confirm("Clear ALL data? Every item, customer, invoice and purchase stored in this browser will be deleted permanently. Continue?")) {
+        // wipe every record; keep only today's rates + shop details so the app still works
+        state.rates.history = [];
+        state = {
+          items: [], customers: [], invoices: [], purchases: [],
+          rates: state.rates, settings: state.settings
+        };
+        save(); ui.q = ""; ui.cat = "All"; render(); toast("All data cleared");
       }
       return;
     }
@@ -1900,6 +1907,5 @@
   route();
 })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c72f980e4e842c',t:'MTc5NzY5MTQ3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c72f980e4e842c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
-
