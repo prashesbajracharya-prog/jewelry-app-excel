@@ -312,6 +312,7 @@
       <a href="#dashboard" data-view="dashboard"><span class="dot" style="background:#217346"></span>Dashboard</a>
       <a href="#inventory" data-view="inventory"><span class="dot" style="background:#2f7d4f"></span>Inventory</a>
       <a href="#sales" data-view="sales"><span class="dot" style="background:#8a6014"></span>Sales</a>
+      <a href="#purchases" data-view="purchases"><span class="dot" style="background:#8c3b00"></span>Purchases</a>
       <a href="#customers" data-view="customers"><span class="dot" style="background:#6a4c93"></span>Customers</a>
       <a href="#rates" data-view="rates"><span class="dot" style="background:#b04a00"></span>Rates</a>
       <a href="#reports" data-view="reports"><span class="dot" style="background:#1f5f8b"></span>Reports</a>
@@ -365,6 +366,10 @@
         <button class="rbtn" data-action="go" data-view="inventory" title="Open the stock sheet">
           <svg viewBox="0 0 24 24"><path d="M4 8l2-4h12l2 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 8h16"/><path d="M9 12a3 3 0 0 0 6 0"/></svg>
           Stock
+        </button>
+        <button class="rbtn" data-action="go" data-view="purchases" title="Open purchases">
+          <svg viewBox="0 0 24 24"><path d="M4 7h13l3 4v6H4z"/><path d="M4 17h16"/><circle cx="8" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>
+          Purchases
         </button>
       </div>
       <div class="glabel">Go to</div>
@@ -567,7 +572,24 @@
       mkInv("INV-0006", today(), "c5", [["it_rg-1001", 1]], true, items, rates, settings)
     ];
 
-    return { items: items, customers: customers, invoices: invoices, rates: rates, settings: settings };
+    function pur(no, date, supplier, itemId, qty, gross, stone, rate, makingPct, paid) {
+      var it = null;
+      for (var pi = 0; pi < items.length; pi++) if (items[pi].id === itemId) it = items[pi];
+      return {
+        no: no, date: date, supplier: supplier,
+        itemId: itemId || "", name: it ? it.name : "Loose metal",
+        metal: it ? it.metal : "Gold", purity: it ? it.purity : 24,
+        qty: qty, gross: gross, stone: stone, net: Math.max(0, gross - stone),
+        rate: rate, makingPct: makingPct, paid: paid
+      };
+    }
+    var purchases = [
+      pur("PUR-0001", dayOff(-5), "Kathmandu Bullion House", "it_bg-3001", 2, 28.4, 0, 11250, 4, true),
+      pur("PUR-0002", dayOff(-3), "Shree Gold Suppliers", "", 1, 50, 0, 11180, 0, true),
+      pur("PUR-0003", dayOff(-1), "Himalayan Silver Co", "it_sl-8001", 10, 11.5, 0, 145, 8, false)
+    ];
+
+    return { items: items, customers: customers, invoices: invoices, purchases: purchases, rates: rates, settings: settings };
   }
 
   function mkItem(sku, name, category, metal, purity, gross, stoneWt, makingPct, qty, stoneValue) {
@@ -689,6 +711,7 @@
     dashboard: ["Dashboard", "Today at a glance"],
     inventory: ["Inventory", "Stock, weights, purity and live valuation"],
     sales: ["Sales & Billing", "Invoices, making charges and tax"],
+    purchases: ["Purchases", "Stock bought in, suppliers and what is still to pay"],
     customers: ["Customers", "Buying history and balances"],
     rates: ["Gold Rates", "Metal rate per gram used across the app"],
     reports: ["Reports", "Where the money and the stock sit"]
@@ -700,6 +723,7 @@
     if (ui.view === "dashboard") html = viewDashboard();
     else if (ui.view === "inventory") html = viewInventory();
     else if (ui.view === "sales") html = viewSales();
+    else if (ui.view === "purchases") html = viewPurchases();
     else if (ui.view === "customers") html = viewCustomers();
     else if (ui.view === "rates") html = viewRates();
     else html = viewReports();
@@ -714,7 +738,7 @@
       a.classList.toggle("active", a.getAttribute("data-view") === ui.view);
     });
 
-    document.getElementById("rateChip").innerHTML = '<span class="dot"></span> 22K · ' + money(state.rates.gold22) + "/g";
+    document.getElementById("rateChip").innerHTML = '<span class="dot"></span> 22K · ' + money(num(state.rates.gold22) * TOLA_GRAMS) + " /tola";
     document.getElementById("dateChip").textContent = prettyDate(today());
     afterRender();
   }
@@ -1381,6 +1405,249 @@
   }
 
 
+
+  /* ------------------------------------------------------------------ *
+   *  Purchases — the buying side of the book
+   * ------------------------------------------------------------------ */
+
+  var TOLA_GRAMS = 11.6638;
+
+  function purchaseTotal(p) {
+    return Math.round(num(p.net) * num(p.rate) * (1 + num(p.makingPct) / 100) * num(p.qty));
+  }
+
+  function purchaseStats() {
+    var mp = today().slice(0, 7);
+    var st = { count: 0, all: 0, month: 0, monthCount: 0, unpaid: 0, grams: 0 };
+    state.purchases.forEach(function (p) {
+      var t = purchaseTotal(p);
+      st.count++;
+      st.all += t;
+      st.grams += num(p.net) * num(p.qty);
+      if (String(p.date).slice(0, 7) === mp) { st.month += t; st.monthCount++; }
+      if (!p.paid) st.unpaid += t;
+    });
+    return st;
+  }
+
+  function viewPurchases() {
+    var st = purchaseStats();
+    var list = state.purchases.slice().sort(function (a, b) {
+      if (a.date === b.date) return a.no < b.no ? 1 : -1;
+      return a.date < b.date ? 1 : -1;
+    });
+
+    var rows = list.map(function (p) {
+      var it = p.itemId ? itemById(p.itemId) : null;
+      return "<tr>" +
+        '<td class="strong">' + esc(p.no) + "</td>" +
+        '<td class="muted small">' + esc(prettyDate(p.date)) + "</td>" +
+        "<td>" + esc(p.supplier) + "</td>" +
+        "<td>" + esc(it ? it.name : "Loose metal") +
+          (it ? '<div class="small muted">' + esc(it.sku) + "</div>" : '<div class="small muted">bullion</div>') + "</td>" +
+        "<td>" + esc(p.metal + " " + p.purity + (p.metal === "Gold" ? "K" : "")) + "</td>" +
+        '<td class="r num">' + num(p.net).toFixed(2) + "</td>" +
+        '<td class="r num">' + money(p.rate) + "</td>" +
+        '<td class="r num">' + num(p.makingPct) + "%</td>" +
+        '<td class="r num strong">' + money(purchaseTotal(p)) + "</td>" +
+        "<td>" + (p.paid ? '<span class="badge ok">Paid</span>' : '<span class="badge low">Unpaid</span>') + "</td>" +
+        '<td class="r"><button class="linkbtn" data-action="del-purchase" data-no="' + esc(p.no) + '" style="color:var(--red)">Delete</button></td>' +
+      "</tr>";
+    }).join("");
+
+    return '<div class="grid cols-4">' +
+        kpi("Purchases this month", money(st.month), st.monthCount + (st.monthCount === 1 ? " purchase" : " purchases")) +
+        kpi("Owed to suppliers", money(st.unpaid), st.unpaid ? "unpaid purchases" : "all settled") +
+        kpi("Metal bought", st.grams.toFixed(1) + " g", (st.grams / TOLA_GRAMS).toFixed(2) + " tola in total") +
+        kpi("Average purchase", money(st.count ? st.all / st.count : 0), st.count + " entries booked") +
+      "</div>" +
+
+      '<div class="card" style="margin-top:16px">' +
+        '<div class="toolbar">' +
+          '<div><h2 style="font-size:13.5px">Purchases</h2><div class="note">Gold and silver coming in, with the supplier and rate paid</div></div>' +
+          '<div class="row-flex" style="margin-left:auto"><button class="btn gold" data-action="new-purchase">+ New purchase</button></div>' +
+        "</div>" +
+        (list.length ? '<div class="table-wrap"><table><thead><tr><th>Purchase</th><th>Date</th><th>Supplier</th><th>Item</th><th>Metal</th><th class="r">Net g</th><th class="r">Rate/g</th><th class="r">Labour</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>' +
+          rows + "</tbody></table></div>" : '<div class="empty">No purchases yet — book the first lot above.</div>') +
+        '<div class="card-head" style="border-top:1px solid var(--grid);border-bottom:0;padding-top:11px">' +
+          '<div class="note">Buying a design adds it back to stock; bullion is recorded by weight only.</div>' +
+          '<div class="right note" style="color:var(--ink-2)">' + st.count + " purchases · <b>" + st.grams.toFixed(1) + " g</b> · <b>" + money(st.all) + "</b></div>" +
+        "</div>" +
+      "</div>";
+  }
+
+  function purchaseSuppliers() {
+    var out = [];
+    state.purchases.forEach(function (p) {
+      if (p.supplier && out.indexOf(p.supplier) === -1) out.push(p.supplier);
+    });
+    return out;
+  }
+
+  function openPurchaseModal() {
+    var first = state.items[0];
+    var suppliers = purchaseSuppliers();
+    var itemOpts = '<option value="">Loose metal (bullion)</option>' + state.items.map(function (it) {
+      return '<option value="' + esc(it.id) + '">' + esc(it.sku + " · " + it.name) + "</option>";
+    }).join("");
+
+    var body = '<form id="purchaseForm" autocomplete="off">' +
+      '<div class="form-grid">' +
+        '<div class="field"><label>Purchased from</label>' +
+          '<input type="text" name="supplier" list="supplierList" placeholder="Supplier or customer" value="' + esc(suppliers[0] || "") + '" required>' +
+          '<datalist id="supplierList">' + suppliers.map(function (s) { return '<option value="' + esc(s) + '">'; }).join("") + "</datalist></div>" +
+        '<div class="field"><label>Date</label><input type="date" name="date" value="' + today() + '"></div>' +
+        '<div class="field"><label>What came in</label><select name="itemId" id="pItem">' + itemOpts + "</select></div>" +
+        '<div class="field"><label>Quantity</label><input type="number" name="qty" id="pQty" step="1" min="1" value="1"></div>' +
+        '<div class="field"><label>Gross weight (g)</label><input type="number" name="gross" id="pGross" step="0.01" min="0" value="10"></div>' +
+        '<div class="field"><label>Stone weight (g)</label><input type="number" name="stone" id="pStone" step="0.01" min="0" value="0"></div>' +
+        '<div class="field"><label>Rate per gram (Rs)</label><input type="number" name="rate" id="pRate" step="1" min="0" value="' + num(state.rates.gold22) + '"></div>' +
+        '<div class="field"><label>Labour / making (%)</label><input type="number" name="makingPct" id="pMaking" step="0.5" min="0" value="4"></div>' +
+      "</div>" +
+      '<p class="note" style="margin:10px 0 0">Pick a design to add it back to stock, or leave it on loose metal for bullion bought by weight.</p>' +
+      '<div class="divider"></div>' +
+      '<div class="row-flex" style="justify-content:space-between">' +
+        '<label class="small" style="display:flex;gap:7px;align-items:center"><input type="checkbox" name="paid" checked> Paid to supplier</label>' +
+        '<div class="small">Total <b id="pTotal" style="font-size:14px;margin-left:6px">—</b></div>' +
+      "</div>" +
+    "</form>";
+
+    var foot = '<button class="btn ghost" data-action="close-modal">Cancel</button>' +
+      '<button class="btn gold" data-action="save-purchase">Save purchase</button>';
+
+    openModal("New purchase", body, foot, true);
+    purchasePreview();
+  }
+
+  function purchasePreview() {
+    var g = document.getElementById("pGross");
+    if (!g) return;
+    var net = Math.max(0, num(g.value) - num(document.getElementById("pStone").value));
+    var total = Math.round(net * num(document.getElementById("pRate").value) * (1 + num(document.getElementById("pMaking").value) / 100) * num(document.getElementById("pQty").value));
+    document.getElementById("pTotal").textContent = money(total) + "  ·  " + net.toFixed(2) + " g net";
+  }
+
+  function purchaseItemChanged() {
+    var sel = document.getElementById("pItem");
+    if (!sel) return;
+    var it = sel.value ? itemById(sel.value) : null;
+    if (it) {
+      document.getElementById("pGross").value = num(it.gross);
+      document.getElementById("pStone").value = num(it.stoneWt);
+      document.getElementById("pRate").value = rateOf(it);
+      document.getElementById("pMaking").value = num(it.makingPct);
+    }
+    purchasePreview();
+  }
+
+  function savePurchase() {
+    var f = document.getElementById("purchaseForm");
+    if (!f || !f.reportValidity()) return;
+    var d = new FormData(f);
+    var supplier = String(d.get("supplier") || "").trim();
+    var itemId = String(d.get("itemId") || "");
+    var gross = num(d.get("gross"));
+    var stone = Math.min(num(d.get("stone")), gross);
+    var qty = Math.max(1, Math.round(num(d.get("qty"))));
+    var rate = num(d.get("rate"));
+    if (!supplier) { toast("Who did you buy from?"); return; }
+    if (gross <= 0) { toast("Enter the weight received."); return; }
+    if (rate <= 0) { toast("Enter the rate per gram."); return; }
+
+    var it = itemId ? itemById(itemId) : null;
+    var rec = {
+      no: "PUR-" + String(state.purchases.length + 1).padStart(4, "0"),
+      date: String(d.get("date") || today()),
+      supplier: supplier, itemId: itemId,
+      name: it ? it.name : "Loose metal",
+      metal: it ? it.metal : "Gold", purity: it ? it.purity : 24,
+      qty: qty, gross: gross, stone: stone, net: Math.max(0, gross - stone),
+      rate: rate, makingPct: num(d.get("makingPct")), paid: !!d.get("paid")
+    };
+    state.purchases.push(rec);
+    if (it) it.qty = num(it.qty) + qty;
+    save();
+    closeModal();
+    render();
+    toast(rec.no + " booked" + (it ? " — " + qty + " added to stock" : ""));
+  }
+
+  function deletePurchase(no) {
+    var p = null;
+    state.purchases.forEach(function (x) { if (x.no === no) p = x; });
+    if (!p) return;
+    var msg = "Delete " + no + "?";
+    if (p.itemId) msg = "Delete " + no + " and take " + p.qty + " back out of stock?";
+    if (!confirm(msg)) return;
+    if (p.itemId) {
+      var it = itemById(p.itemId);
+      if (it) it.qty = Math.max(0, num(it.qty) - num(p.qty));
+    }
+    state.purchases = state.purchases.filter(function (x) { return x.no !== no; });
+    save();
+    render();
+    toast("Purchase deleted");
+  }
+
+  function rateCardHtml() {
+    var r = state.rates;
+    var rows = [
+      ["Gold 24K", num(r.gold24), "999"],
+      ["Gold 22K", num(r.gold22), "916"],
+      ["Gold 18K", num(r.gold18), "750"],
+      ["Silver", num(r.silver), "925"],
+      ["Platinum", num(r.platinum), "PT 950"]
+    ];
+    return '<div class="card" style="margin-top:14px">' +
+      '<div class="card-head"><div><h2>Rate card — gram, 10 g and tola</h2><div class="hint">1 tola = 11.664 g · the whole app prices from the per-gram rate</div></div></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Grade</th><th>Purity</th><th class="r">Per gram</th><th class="r">Per 10 g</th><th class="r">Per tola</th></tr></thead><tbody>' +
+      rows.map(function (x) {
+        return '<tr><td class="strong">' + esc(x[0]) + '</td><td class="muted">' + esc(x[2]) + "</td>" +
+          '<td class="r num">' + money(x[1]) + "</td>" +
+          '<td class="r num">' + money(x[1] * 10) + "</td>" +
+          '<td class="r num strong">' + money(x[1] * TOLA_GRAMS) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+    "</div>";
+  }
+
+  function purchasesCardHtml() {
+    var st = purchaseStats();
+    var revenue = 0, tax = 0;
+    state.invoices.forEach(function (inv) {
+      var t = invoiceTotals(inv);
+      revenue += t.total;
+      tax += t.gst;
+    });
+    var exTax = revenue - tax;
+    var margin = exTax - st.all;
+    return '<div class="card" style="margin-top:16px">' +
+      '<div class="card-head"><div><h2>Purchases and margin</h2><div class="hint">Sales before tax, less everything bought in</div></div></div>' +
+      '<div class="pad" style="max-width:520px">' +
+        '<div class="totals"><span class="muted">Sales before tax</span><span class="num">' + money(exTax) + "</span></div>" +
+        '<div class="totals"><span class="muted">Purchases booked</span><span class="num">' + money(st.all) + "</span></div>" +
+        '<div class="totals grand"><span>Margin before expenses</span><span class="num">' + money(margin) + "</span></div>" +
+        '<div class="note" style="margin-top:8px">Still to pay suppliers: ' + money(st.unpaid) + "</div>" +
+      "</div>" +
+    "</div>";
+  }
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-action]") : null;
+    if (!el) return;
+    var a = el.getAttribute("data-action");
+    if (a === "new-purchase") { openPurchaseModal(); return; }
+    if (a === "save-purchase") { savePurchase(); return; }
+    if (a === "del-purchase") { deletePurchase(el.getAttribute("data-no")); return; }
+  });
+
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.id && /^p(Gross|Stone|Rate|Making|Qty)$/.test(e.target.id)) purchasePreview();
+  });
+
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "pItem") purchaseItemChanged();
+  });
+
   /* ------------------------------------------------------------------ *
    *  Excel theme layer — range decoration, formula bar, status bar
    * ------------------------------------------------------------------ */
@@ -1469,6 +1736,16 @@
   }
 
   function afterRender() {
+    var host = document.getElementById("view");
+    if (host && ui.view === "rates") {
+      var historyCard = null;
+      Array.prototype.forEach.call(host.children, function (ch) {
+        if (!historyCard && /Rate history/.test(ch.textContent)) historyCard = ch;
+      });
+      if (historyCard) historyCard.insertAdjacentHTML("beforebegin", rateCardHtml());
+      else host.insertAdjacentHTML("beforeend", rateCardHtml());
+    }
+    if (host && ui.view === "reports") host.insertAdjacentHTML("beforeend", purchasesCardHtml());
     decorateTables();
     updateChrome();
   }
@@ -1498,6 +1775,11 @@
       name = "Customers";
       fx = '=COUNTA(Customers!A2:A' + (t.customers + 1) + ') → ' + t.customers + " people";
       stat = t.customers + " customers · " + money(t.unpaid) + " unpaid";
+    } else if (v === "purchases") {
+      var ps = purchaseStats();
+      name = "Purchases";
+      fx = '=SUM(Purchases!J2:J' + (ps.count + 1) + ') → ' + money(ps.all);
+      stat = ps.monthCount + " this month · " + money(ps.unpaid) + " to pay · " + ps.grams.toFixed(1) + " g bought";
     } else if (v === "rates") {
       name = "Rates";
       fx = '=VLOOKUP("22K",Rates!A:B,2,FALSE) → ' + money(state.rates.gold22) + "/g";
@@ -1540,6 +1822,7 @@
   if (!state.settings.address || state.settings.address === "Durbar Marg, Kathmandu 44600") state.settings.address = "";
   if (state.settings.pan === "601234567") state.settings.pan = "";
   if (!state.rates.history) state.rates.history = [];
+  if (!state.purchases) state.purchases = [];
   state.items.forEach(function (it) { if (it.stoneValue == null) it.stoneValue = 0; });
 
   if (fresh) save();
