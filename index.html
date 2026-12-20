@@ -760,31 +760,20 @@
   }
 
   function makingOf(it, r) {
-    if (it.makingPerTola != null) return rd2(netWt(it) / TOLA_GRAMS * num(it.makingPerTola));
-    // Existing percentage-based items retain their original calculation until edited.
-    return rd2(netWt(it) * rateOf(it, r) * num(it.makingPct) / 100);
-  }
-
-  function itemMakingRate(it, r) {
-    return it.makingPerTola != null ? num(it.makingPerTola) :
-      rd2(rateOf(it, r) * TOLA_GRAMS * num(it.makingPct) / 100);
-  }
-
-  function lineMaking(l) {
-    if (l.makingPerTola != null) return rd2(num(l.netWt) / TOLA_GRAMS * num(l.makingPerTola));
-    return rd2(num(l.netWt) * num(l.rate) * num(l.makingPct) / 100);
+    return rd2(netWt(it) / TOLA_GRAMS * num(it.makingTola));
   }
 
   function itemValue(it, r) {
     return rd2(netWt(it) * rateOf(it, r) + makingOf(it, r) + num(it.stoneValue));
   }
 
+  function lineMaking(l) {
+    if (l.makingTola != null) return num(l.netWt) / TOLA_GRAMS * num(l.makingTola);
+    return num(l.netWt) * num(l.rate) * num(l.makingPct) / 100;  // legacy line stored as %
+  }
+
   function lineAmount(l) {
-    if (l.makingPerTola == null) {
-      // Historical invoices: do not re-price percentage-based line snapshots.
-      return rd2((num(l.netWt) * num(l.rate) * (1 + num(l.makingPct) / 100) + num(l.stoneValue)) * num(l.qty));
-    }
-    return rd2((num(l.netWt) * num(l.rate) + lineMaking(l) + num(l.stoneValue)) * num(l.qty));
+    return rd2((l.netWt * l.rate + lineMaking(l) + num(l.stoneValue)) * num(l.qty));
   }
 
   function invoiceTotals(inv) {
@@ -874,7 +863,7 @@
         itemId: itemId || "", name: it ? it.name : "Loose metal",
         metal: it ? it.metal : "Gold", purity: it ? it.purity : 24,
         qty: qty, gross: gross, stone: stone, net: Math.max(0, gross - stone),
-        rate: rate, makingPct: makingPct, paid: paid
+        rate: rate, makingTola: rd2(makingPct / 100 * rate * TOLA_GRAMS), paid: paid
       };
     }
     var purchases = [
@@ -882,6 +871,12 @@
       pur("PUR-0002", dayOff(-3), "Shree Gold Suppliers", "", 1, 50, 0, 11180, 0, true),
       pur("PUR-0003", dayOff(-1), "Himalayan Silver Co", "it_sl-8001", 10, 11.5, 0, 145, 8, false)
     ];
+
+    // seeded making is authored as a % — convert to Rs per tola at today's rates
+    items.forEach(function (it) {
+      it.makingTola = rd2(num(it.makingPct) / 100 * rateOf(it, rates) * TOLA_GRAMS);
+      delete it.makingPct;
+    });
 
     return { items: items, customers: customers, invoices: invoices, purchases: purchases, rates: rates, settings: settings };
   }
@@ -903,8 +898,8 @@
       if (!it) return;
       out.push({
         itemId: it.id, name: it.name, category: it.category,
-        netWt: netWt(it), rate: rateOf(it, rates), makingPct: it.makingPct,
-        makingPerTola: it.makingPerTola, stoneValue: it.stoneValue, qty: pair[1]
+        netWt: netWt(it), rate: rateOf(it, rates), makingTola: rd2(num(it.makingPct) / 100 * rateOf(it, rates) * TOLA_GRAMS),
+        stoneValue: it.stoneValue, qty: pair[1]
       });
     });
     var sub = 0;
@@ -1237,9 +1232,8 @@
 
   function viewInventory() {
     var list = filteredItems();
-    var totalValue = 0, totalPieces = 0, totalNet = 0;
+    var totalPieces = 0, totalNet = 0;
     list.forEach(function (it) {
-      totalValue += itemValue(it) * num(it.qty);
       totalPieces += num(it.qty);
       totalNet += netWt(it) * num(it.qty);
     });
@@ -1250,11 +1244,9 @@
           (it.photo ? '<img src="' + esc(it.photo) + '" class="thumb" alt="">' : "") +
           '<div><div class="strong">' + esc(it.name) + '</div><div class="small muted">' + esc(it.sku) + " · " + esc(it.category || "—") + "</div></div></div></td>" +
         "<td>" + esc(it.metal + " " + it.purity + (it.metal === "Gold" ? "K" : "")) + "</td>" +
-        '<td class="r num">' + rd2(num(it.gross)).toFixed(2) + "</td>" +
+        '<td class="r num">' + rd2(num(it.gross) / TOLA_GRAMS).toFixed(2) + "</td>" +
         '<td class="r num">' + rd2(netWt(it)).toFixed(2) + "</td>" +
-        '<td class="r num">' + money(itemMakingRate(it)) + "/tola</td>" +
-        '<td class="r num">' + money(itemValue(it)) + "</td>" +
-        '<td class="r">' + stockBadge(it.qty) + "</td>" +
+        '<td class="r num">' + money(it.makingTola) + "</td>" +
         '<td class="r"><button class="linkbtn" data-action="edit-item" data-id="' + esc(it.id) + '">Edit</button> ' +
         '<button class="linkbtn" data-action="del-item" data-id="' + esc(it.id) + '" style="color:var(--red)">Delete</button></td>' +
         "</tr>";
@@ -1268,11 +1260,10 @@
         '<span class="note">' + list.length + " of " + state.items.length + " designs</span>" +
         '<div class="row-flex" style="margin-left:auto"><button class="btn ghost small" data-action="new-item">+ Add stock</button></div>' +
       "</div>" +
-      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Metal · purity</th><th class="r">Gross g</th><th class="r">Net g</th><th class="r">Making / tola</th><th class="r">Value</th><th class="r">Stock</th><th></th></tr></thead><tbody>' +
+      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Metal · purity</th><th class="r">Weight (tola)</th><th class="r">Weight (gm)</th><th class="r">Making/tola</th><th></th></tr></thead><tbody>' +
         rows + "</tbody></table></div>" : '<div class="empty">No designs match that filter.</div>') +
       '<div class="card-head" style="border-top:1px solid var(--line);border-bottom:0;padding-top:12px">' +
-        '<div class="note">Valuation uses today\'s rate + making charge + stone value.</div>' +
-        '<div class="right note" style="color:var(--ink-2)"><b>' + totalPieces + "</b> pieces · <b>" + rd2(totalNet).toFixed(2) + " g</b> net · <b>" + money(totalValue) + "</b></div>" +
+        '<div class="right note" style="color:var(--ink-2)"><b>' + totalPieces + "</b> pieces · <b>" + rd2(totalNet).toFixed(2) + " g</b> net</div>" +
       "</div>" +
     "</div>";
   }
@@ -1346,7 +1337,7 @@
   }
 
   function itemForm(it) {
-    it = it || { sku: "", name: "", category: "", metal: "Gold", purity: 22, gross: "", stoneWt: 0, makingPerTola: 0, qty: 1, stoneValue: 0, photo: null };
+    it = it || { sku: "", name: "", category: "", metal: "Gold", purity: 22, gross: "", stoneWt: 0, makingTola: rd2(0.1 * num(state.rates.gold22) * TOLA_GRAMS), qty: 1, stoneValue: 0, photo: null };
     var metalList = ["Gold", "Silver"];
     if (metalList.indexOf(it.metal) === -1) metalList.push(it.metal);
     var tolaVal = (it.gross === "" || it.gross == null) ? "" : rd(num(it.gross) / TOLA_GRAMS, 4).toFixed(4);
@@ -1375,8 +1366,8 @@
       '<div class="field"><label>Weight (grams)</label><input type="number" name="gross" step="any" min="0" inputmode="decimal" placeholder="0.00" value="' + esc(it.gross) + '"></div>' +
       '<div class="field"><label>Stone weight (g)</label><input type="number" name="stoneWt" step="0.01" min="0" inputmode="decimal" value="' + esc(it.stoneWt) + '"></div>' +
       '<div class="field"><label>Stone value (Rs)</label><input type="number" name="stoneValue" step="1" min="0" inputmode="numeric" value="' + esc(it.stoneValue) + '"></div>' +
-      '<div class="field"><label>Making charge per tola (Rs)</label><input type="number" name="makingPerTola" step="any" min="0" inputmode="decimal" value="' + esc(itemMakingRate(it)) + '"></div>' +
-      '<p class="note" style="margin:12px 0 0">Value = net weight × metal rate + (net weight ÷ 11.6638 × making charge per tola) + stone value. New items start with 1 piece; use Purchases to add more stock.</p>' +
+      '<div class="field"><label>Making charge (Rs per tola)</label><input type="number" name="makingTola" step="any" min="0" inputmode="decimal" placeholder="e.g. 1500" value="' + esc(it.makingTola) + '"></div>' +
+      '<p class="note" style="margin:12px 0 0">Value is calculated live: net weight × metal rate + making charge + stone value.</p>' +
     "</form>";
   }
 
@@ -1644,12 +1635,12 @@
         '<div class="muted">' + esc(c ? c.phone : "") + (c && c.city ? " · " + esc(c.city) : "") + "</div></div>" +
         '<div style="text-align:right">' + (inv.paid ? '<span class="stamp">PAID</span>' : '<span class="stamp" style="border-color:#a9433a;color:#a9433a">UNPAID</span>') + "</div>" +
       "</div>" +
-      '<table><thead><tr><th>Description</th><th class="r">Net wt</th><th class="r">Rate/g</th><th class="r">Making / tola</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>' +
+      '<table><thead><tr><th>Description</th><th class="r">Net wt</th><th class="r">Rate/g</th><th class="r">Making</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>' +
         inv.lines.map(function (l) {
           return "<tr><td>" + esc(l.name) + "<br><span class=\"muted\" style=\"font-size:11px\">" + esc(l.category) + "</span></td>" +
             '<td class="r">' + rd2(l.netWt).toFixed(2) + " g</td>" +
             '<td class="r">' + money(l.rate) + "</td>" +
-            '<td class="r">' + money(l.makingPerTola != null ? l.makingPerTola : rd2(num(l.rate) * TOLA_GRAMS * num(l.makingPct) / 100)) + "/tola</td>" +
+            '<td class="r">' + money(l.makingTola) + "/tola</td>" +
             '<td class="r">' + num(l.qty) + "</td>" +
             '<td class="r">' + money(lineAmount(l)) + "</td></tr>";
         }).join("") +
@@ -1728,7 +1719,7 @@
         gross: num(d.get("gross")),
         stoneWt: num(d.get("stoneWt")),
         stoneValue: num(d.get("stoneValue")),
-        makingPerTola: rd2(d.get("makingPerTola"))
+        makingTola: num(d.get("makingTola")),
       };
       if (!rec.name) return;
       if (!rec.sku) {
@@ -1739,14 +1730,11 @@
       if (photoDraft !== null) rec.photo = photoDraft || null;
       if (editingId) {
         var cur = itemById(editingId);
-        if (cur) {
-          Object.keys(rec).forEach(function (k) { cur[k] = rec[k]; });
-          delete cur.makingPct; // edited items use only per-tola making
-        }
+        if (cur) Object.keys(rec).forEach(function (k) { cur[k] = rec[k]; });
         toast("Item updated");
       } else {
         if (rec.photo === undefined) rec.photo = null;
-        rec.qty = 1; // stock count stays internal, not entered on this form
+        rec.qty = 1;
         rec.id = "it_" + rec.sku.toLowerCase() + "_" + Math.random().toString(36).slice(2, 6);
         state.items.unshift(rec);
         toast("Item added");
@@ -1783,8 +1771,8 @@
       if (already + qty > num(it2.qty)) { toast("Only " + it2.qty + " in stock for " + it2.name); return; }
       draft.lines.push({
         itemId: it2.id, name: it2.name, category: it2.category,
-        netWt: netWt(it2), rate: rateOf(it2), makingPct: it2.makingPct,
-        makingPerTola: it2.makingPerTola, stoneValue: num(it2.stoneValue), qty: qty
+        netWt: netWt(it2), rate: rateOf(it2), makingTola: num(it2.makingTola),
+        stoneValue: num(it2.stoneValue), qty: qty
       });
       draft._sel = it2.id;
       renderInvoiceModal();
@@ -1986,12 +1974,7 @@
   var TOLA_GRAMS = 11.6638;
 
   function purchaseTotal(p) {
-    if (p.makingPerTola == null) {
-      // Preserve the amount of an existing percentage-based purchase.
-      return rd2(num(p.net) * num(p.rate) * (1 + num(p.makingPct) / 100) * num(p.qty));
-    }
-    return rd2((num(p.net) * num(p.rate) +
-      rd2(num(p.net) / TOLA_GRAMS * num(p.makingPerTola))) * num(p.qty));
+    return rd2((num(p.net) * num(p.rate) + num(p.net) / TOLA_GRAMS * num(p.makingTola)) * num(p.qty));
   }
 
   function purchaseStats() {
@@ -2026,7 +2009,7 @@
         "<td>" + esc(p.metal + " " + p.purity + (p.metal === "Gold" ? "K" : "")) + "</td>" +
         '<td class="r num">' + rd2(num(p.net)).toFixed(2) + "</td>" +
         '<td class="r num">' + money(p.rate) + "</td>" +
-        '<td class="r num">' + money(p.makingPerTola != null ? p.makingPerTola : rd2(num(p.rate) * TOLA_GRAMS * num(p.makingPct) / 100)) + "/tola</td>" +
+        '<td class="r num">' + money(p.makingTola) + "</td>" +
         '<td class="r num strong">' + money(purchaseTotal(p)) + "</td>" +
         "<td>" + (p.paid ? '<span class="badge ok">Paid</span>' : '<span class="badge low">Unpaid</span>') + "</td>" +
         '<td class="r"><button class="linkbtn" data-action="del-purchase" data-no="' + esc(p.no) + '" style="color:var(--red)">Delete</button></td>' +
@@ -2045,7 +2028,7 @@
           '<div><h2 style="font-size:13.5px">Purchases</h2><div class="note">Gold and silver coming in, with the supplier and rate paid</div></div>' +
           '<div class="row-flex" style="margin-left:auto"><button class="btn gold" data-action="new-purchase">+ New purchase</button></div>' +
         "</div>" +
-        (list.length ? '<div class="table-wrap"><table><thead><tr><th>Purchase</th><th>Date</th><th>Supplier</th><th>Item</th><th>Metal</th><th class="r">Net g</th><th class="r">Rate/g</th><th class="r">Making / tola</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>' +
+        (list.length ? '<div class="table-wrap"><table><thead><tr><th>Purchase</th><th>Date</th><th>Supplier</th><th>Item</th><th>Metal</th><th class="r">Net g</th><th class="r">Rate/g</th><th class="r">Labour/tola</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>' +
           rows + "</tbody></table></div>" : '<div class="empty">No purchases yet — book the first lot above.</div>') +
         '<div class="card-head" style="border-top:1px solid var(--grid);border-bottom:0;padding-top:11px">' +
           '<div class="note">Buying a design adds it back to stock; bullion is recorded by weight only.</div>' +
@@ -2080,7 +2063,7 @@
         '<div class="field"><label>Gross weight (g)</label><input type="number" name="gross" id="pGross" step="0.01" min="0" inputmode="decimal" value="10"></div>' +
         '<div class="field"><label>Stone weight (g)</label><input type="number" name="stone" id="pStone" step="0.01" min="0" inputmode="decimal" value="0"></div>' +
         '<div class="field"><label>Rate per gram (Rs)</label><input type="number" name="rate" id="pRate" step="1" min="0" inputmode="decimal" value="' + num(state.rates.gold22) + '"></div>' +
-        '<div class="field"><label>Making charge per tola (Rs)</label><input type="number" name="makingPerTola" id="pMaking" step="any" min="0" inputmode="decimal" value="0"></div>' +
+        '<div class="field"><label>Labour / making (Rs per tola)</label><input type="number" name="makingTola" id="pMaking" step="any" min="0" inputmode="decimal" value="' + rd2(0.04 * num(state.rates.gold22) * TOLA_GRAMS) + '"></div>' +
       "</div>" +
       '<p class="note" style="margin:10px 0 0">Pick a design to add it back to stock, or leave it on loose metal for bullion bought by weight.</p>' +
       '<div class="divider"></div>' +
@@ -2101,8 +2084,7 @@
     var g = document.getElementById("pGross");
     if (!g) return;
     var net = Math.max(0, num(g.value) - num(document.getElementById("pStone").value));
-    var total = rd2((net * num(document.getElementById("pRate").value) +
-      rd2(net / TOLA_GRAMS * num(document.getElementById("pMaking").value))) * num(document.getElementById("pQty").value));
+    var total = rd2((net * num(document.getElementById("pRate").value) + net / TOLA_GRAMS * num(document.getElementById("pMaking").value)) * num(document.getElementById("pQty").value));
     document.getElementById("pTotal").textContent = money(total) + "  ·  " + rd2(net).toFixed(2) + " g net";
   }
 
@@ -2114,7 +2096,7 @@
       document.getElementById("pGross").value = num(it.gross);
       document.getElementById("pStone").value = num(it.stoneWt);
       document.getElementById("pRate").value = rateOf(it);
-      document.getElementById("pMaking").value = itemMakingRate(it);
+      document.getElementById("pMaking").value = num(it.makingTola);
     }
     purchasePreview();
   }
@@ -2141,7 +2123,7 @@
       name: it ? it.name : "Loose metal",
       metal: it ? it.metal : "Gold", purity: it ? it.purity : 24,
       qty: qty, gross: gross, stone: stone, net: Math.max(0, gross - stone),
-      rate: rate, makingPerTola: rd2(d.get("makingPerTola")), paid: !!d.get("paid")
+      rate: rate, makingTola: num(d.get("makingTola")), paid: !!d.get("paid")
     };
     state.purchases.push(rec);
     if (it) it.qty = num(it.qty) + qty;
@@ -2402,7 +2384,21 @@
   if (state.settings.pan === "601234567") state.settings.pan = "";
   if (!state.rates.history) state.rates.history = [];
   if (!state.purchases) state.purchases = [];
-  state.items.forEach(function (it) { if (it.stoneValue == null) it.stoneValue = 0; });
+  state.items.forEach(function (it) {
+    if (it.stoneValue == null) it.stoneValue = 0;
+    if (it.makingTola == null) {              // legacy % entries -> Rs per tola at current rates
+      it.makingTola = rd2(num(it.makingPct) / 100 * rateOf(it) * TOLA_GRAMS);
+      delete it.makingPct;
+    }
+  });
+  state.invoices.forEach(function (inv) {
+    inv.lines.forEach(function (l) {
+      if (l.makingTola == null) l.makingTola = rd2(num(l.makingPct) / 100 * num(l.rate) * TOLA_GRAMS);
+    });
+  });
+  state.purchases.forEach(function (p) {
+    if (p.makingTola == null) p.makingTola = rd2(num(p.makingPct) / 100 * num(p.rate) * TOLA_GRAMS);
+  });
 
   if (fresh) save();
   route();
