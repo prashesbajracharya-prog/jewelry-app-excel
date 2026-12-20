@@ -578,15 +578,23 @@
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
     });
   }
+  /* round DOWN to p decimal places (2 by default) — every value in the app */
+  function rd(x, p) {
+    p = p == null ? 2 : p;
+    var m = Math.pow(10, p);
+    return Math.floor(num(x) * m + 1e-6) / m;
+  }
+  function rd2(x) { return rd(x, 2); }
+
   function money(n) {
-    return "Rs " + Math.round(num(n)).toLocaleString("en-IN");
+    return "Rs " + rd2(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function short(n) {
-    n = num(n);
-    if (Math.abs(n) >= 10000000) return "Rs " + (n / 10000000).toFixed(2) + " Cr";
-    if (Math.abs(n) >= 100000) return "Rs " + (n / 100000).toFixed(2) + " L";
-    if (Math.abs(n) >= 1000) return "Rs " + (n / 1000).toFixed(1) + "k";
-    return "Rs " + Math.round(n);
+    n = rd2(n);
+    if (Math.abs(n) >= 10000000) return "Rs " + rd2(n / 10000000).toFixed(2) + " Cr";
+    if (Math.abs(n) >= 100000) return "Rs " + rd2(n / 100000).toFixed(2) + " L";
+    if (Math.abs(n) >= 1000) return "Rs " + rd(n / 1000, 1).toFixed(1) + "k";
+    return "Rs " + rd2(n).toFixed(2);
   }
   function today() {
     var d = new Date();
@@ -752,22 +760,22 @@
   }
 
   function makingOf(it, r) {
-    return Math.round(netWt(it) * rateOf(it, r) * num(it.makingPct) / 100);
+    return rd2(netWt(it) * rateOf(it, r) * num(it.makingPct) / 100);
   }
 
   function itemValue(it, r) {
-    return Math.round(netWt(it) * rateOf(it, r) + makingOf(it, r) + num(it.stoneValue));
+    return rd2(netWt(it) * rateOf(it, r) + makingOf(it, r) + num(it.stoneValue));
   }
 
   function lineAmount(l) {
-    return Math.round((l.netWt * l.rate * (1 + num(l.makingPct) / 100) + num(l.stoneValue)) * num(l.qty));
+    return rd2((l.netWt * l.rate * (1 + num(l.makingPct) / 100) + num(l.stoneValue)) * num(l.qty));
   }
 
   function invoiceTotals(inv) {
     var sub = 0;
     inv.lines.forEach(function (l) { sub += lineAmount(l); });
     var gstRate = num(state.settings.gst);
-    var gst = Math.round(sub * gstRate / 100);
+    var gst = rd2(sub * gstRate / 100);
     return { sub: sub, gst: gst, total: sub + gst, gstRate: gstRate };
   }
 
@@ -885,7 +893,7 @@
     });
     var sub = 0;
     out.forEach(function (l) { sub += lineAmount(l); });
-    var gst = Math.round(sub * num(settings.gst) / 100);
+    var gst = rd2(sub * num(settings.gst) / 100);
     return { no: no, date: date, customerId: customerId, lines: out, paid: !!paid, gstRate: num(settings.gst), total: sub + gst };
   }
 
@@ -1014,10 +1022,10 @@
       var pct = (cur - old) / old * 100;
       var up = pct >= 0;
       return '<span class="trend ' + (up ? "up" : "down") + '">' + (up ? "↗" : "↘") +
-        " " + Math.abs(pct).toFixed(2) + "%</span>";
+        " " + rd2(Math.abs(pct)).toFixed(2) + "%</span>";
     }
     function price(v) {
-      return (num(v) * mult).toLocaleString("en-IN", { maximumFractionDigits: 1 });
+      return rd2(num(v) * mult).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     return '<div class="unit-toggle" role="group" aria-label="Price unit">' +
@@ -1067,7 +1075,7 @@
     if (!f) return;
     var d = new FormData(f);
     var v = num(d.get("rate"));
-    function fmt(x) { return x.toLocaleString("en-IN", { maximumFractionDigits: 1 }); }
+    function fmt(x) { return rd2(x).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     var g = document.getElementById("prev10g");
     if (g) g.textContent = "Rs " + fmt(v * 10);
     var t = document.getElementById("prevTola");
@@ -1115,7 +1123,7 @@
     });
 
     var tolaFull = money(num(state.rates.gold22) * TOLA_GRAMS);
-    var tolaShort = "Rs " + (num(state.rates.gold22) * TOLA_GRAMS / 100000).toFixed(2) + " L";
+    var tolaShort = "Rs " + rd2(num(state.rates.gold22) * TOLA_GRAMS / 100000).toFixed(2) + " L";
     document.getElementById("rateChip").innerHTML = '<span class="dot"></span> 22K · ' +
       '<span class="rc-long">' + esc(tolaFull) + ' /tola</span>' +
       '<span class="rc-short">' + esc(tolaShort) + ' /tola</span>';
@@ -1226,8 +1234,8 @@
           (it.photo ? '<img src="' + esc(it.photo) + '" class="thumb" alt="">' : "") +
           '<div><div class="strong">' + esc(it.name) + '</div><div class="small muted">' + esc(it.sku) + " · " + esc(it.category || "—") + "</div></div></div></td>" +
         "<td>" + esc(it.metal + " " + it.purity + (it.metal === "Gold" ? "K" : "")) + "</td>" +
-        '<td class="r num">' + num(it.gross).toFixed(2) + "</td>" +
-        '<td class="r num">' + netWt(it).toFixed(2) + "</td>" +
+        '<td class="r num">' + rd2(num(it.gross)).toFixed(2) + "</td>" +
+        '<td class="r num">' + rd2(netWt(it)).toFixed(2) + "</td>" +
         '<td class="r num">' + num(it.makingPct) + "%</td>" +
         '<td class="r num">' + money(itemValue(it)) + "</td>" +
         '<td class="r">' + stockBadge(it.qty) + "</td>" +
@@ -1248,7 +1256,7 @@
         rows + "</tbody></table></div>" : '<div class="empty">No designs match that filter.</div>') +
       '<div class="card-head" style="border-top:1px solid var(--line);border-bottom:0;padding-top:12px">' +
         '<div class="note">Valuation uses today\'s rate + making charge + stone value.</div>' +
-        '<div class="right note" style="color:var(--ink-2)"><b>' + totalPieces + "</b> pieces · <b>" + totalNet.toFixed(1) + " g</b> net · <b>" + money(totalValue) + "</b></div>" +
+        '<div class="right note" style="color:var(--ink-2)"><b>' + totalPieces + "</b> pieces · <b>" + rd2(totalNet).toFixed(2) + " g</b> net · <b>" + money(totalValue) + "</b></div>" +
       "</div>" +
     "</div>";
   }
@@ -1325,7 +1333,7 @@
     it = it || { sku: "", name: "", category: "", metal: "Gold", purity: 22, gross: "", stoneWt: 0, makingPct: 10, qty: 1, stoneValue: 0, photo: null };
     var metalList = ["Gold", "Silver"];
     if (metalList.indexOf(it.metal) === -1) metalList.push(it.metal);
-    var tolaVal = (it.gross === "" || it.gross == null) ? "" : (num(it.gross) / TOLA_GRAMS).toFixed(4);
+    var tolaVal = (it.gross === "" || it.gross == null) ? "" : rd(num(it.gross) / TOLA_GRAMS, 4).toFixed(4);
     return '<form id="itemForm" autocomplete="off" class="item-form">' +
       '<p class="if-sub">Fill in the item details to add it to your showcase.</p>' +
       '<div class="photo-card">' +
@@ -1412,7 +1420,7 @@
     var linesHtml = draft.lines.length ? draft.lines.map(function (l, i) {
       return "<tr>" +
         "<td>" + esc(l.name) + '<div class="small muted">' + esc(l.category) + "</div></td>" +
-        '<td class="r num">' + l.netWt.toFixed(2) + " g</td>" +
+        '<td class="r num">' + rd2(l.netWt).toFixed(2) + " g</td>" +
         '<td class="r num">' + money(l.rate) + "/g</td>" +
         '<td class="r num">' + num(l.qty) + "</td>" +
         '<td class="r num">' + money(lineAmount(l)) + "</td>" +
@@ -1423,7 +1431,7 @@
     var t = { sub: 0, gst: 0, total: 0, gstRate: num(state.settings.gst) };
     if (draft.lines.length) {
       draft.lines.forEach(function (l) { t.sub += lineAmount(l); });
-      t.gst = Math.round(t.sub * t.gstRate / 100);
+      t.gst = rd2(t.sub * t.gstRate / 100);
       t.total = t.sub + t.gst;
     }
 
@@ -1624,7 +1632,7 @@
       '<table><thead><tr><th>Description</th><th class="r">Net wt</th><th class="r">Rate/g</th><th class="r">Making</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>' +
         inv.lines.map(function (l) {
           return "<tr><td>" + esc(l.name) + "<br><span class=\"muted\" style=\"font-size:11px\">" + esc(l.category) + "</span></td>" +
-            '<td class="r">' + l.netWt.toFixed(2) + " g</td>" +
+            '<td class="r">' + rd2(l.netWt).toFixed(2) + " g</td>" +
             '<td class="r">' + money(l.rate) + "</td>" +
             '<td class="r">' + num(l.makingPct) + "%</td>" +
             '<td class="r">' + num(l.qty) + "</td>" +
@@ -1783,7 +1791,7 @@
       });
       var sub = 0;
       draft.lines.forEach(function (l) { sub += lineAmount(l); });
-      var gst = Math.round(sub * num(state.settings.gst) / 100);
+      var gst = rd2(sub * num(state.settings.gst) / 100);
       state.invoices.push({
         no: no, date: dateEl ? dateEl.value || today() : today(),
         customerId: custEl ? custEl.value : "",
@@ -1907,10 +1915,10 @@
     if (!e.target || !document.getElementById("itemForm")) return;
     if (e.target.name === "tola") {
       var g = document.querySelector('#itemForm [name="gross"]');
-      if (g) g.value = e.target.value === "" ? "" : (num(e.target.value) * TOLA_GRAMS).toFixed(2);
+      if (g) g.value = e.target.value === "" ? "" : rd2(num(e.target.value) * TOLA_GRAMS).toFixed(2);
     } else if (e.target.name === "gross") {
       var tl = document.querySelector('#itemForm [name="tola"]');
-      if (tl) tl.value = e.target.value === "" ? "" : (num(e.target.value) / TOLA_GRAMS).toFixed(4);
+      if (tl) tl.value = e.target.value === "" ? "" : rd(num(e.target.value) / TOLA_GRAMS, 4).toFixed(4);
     }
   });
 
@@ -1960,7 +1968,7 @@
   var TOLA_GRAMS = 11.6638;
 
   function purchaseTotal(p) {
-    return Math.round(num(p.net) * num(p.rate) * (1 + num(p.makingPct) / 100) * num(p.qty));
+    return rd2(num(p.net) * num(p.rate) * (1 + num(p.makingPct) / 100) * num(p.qty));
   }
 
   function purchaseStats() {
@@ -1993,7 +2001,7 @@
         "<td>" + esc(it ? it.name : "Loose metal") +
           (it ? '<div class="small muted">' + esc(it.sku) + "</div>" : '<div class="small muted">bullion</div>') + "</td>" +
         "<td>" + esc(p.metal + " " + p.purity + (p.metal === "Gold" ? "K" : "")) + "</td>" +
-        '<td class="r num">' + num(p.net).toFixed(2) + "</td>" +
+        '<td class="r num">' + rd2(num(p.net)).toFixed(2) + "</td>" +
         '<td class="r num">' + money(p.rate) + "</td>" +
         '<td class="r num">' + num(p.makingPct) + "%</td>" +
         '<td class="r num strong">' + money(purchaseTotal(p)) + "</td>" +
@@ -2005,7 +2013,7 @@
     return '<div class="grid cols-4">' +
         kpi("Purchases this month", money(st.month), st.monthCount + (st.monthCount === 1 ? " purchase" : " purchases")) +
         kpi("Owed to suppliers", money(st.unpaid), st.unpaid ? "unpaid purchases" : "all settled") +
-        kpi("Metal bought", st.grams.toFixed(1) + " g", (st.grams / TOLA_GRAMS).toFixed(2) + " tola in total") +
+        kpi("Metal bought", rd2(st.grams).toFixed(2) + " g", rd2(st.grams / TOLA_GRAMS).toFixed(2) + " tola in total") +
         kpi("Average purchase", money(st.count ? st.all / st.count : 0), st.count + " entries booked") +
       "</div>" +
 
@@ -2018,7 +2026,7 @@
           rows + "</tbody></table></div>" : '<div class="empty">No purchases yet — book the first lot above.</div>') +
         '<div class="card-head" style="border-top:1px solid var(--grid);border-bottom:0;padding-top:11px">' +
           '<div class="note">Buying a design adds it back to stock; bullion is recorded by weight only.</div>' +
-          '<div class="right note" style="color:var(--ink-2)">' + st.count + " purchases · <b>" + st.grams.toFixed(1) + " g</b> · <b>" + money(st.all) + "</b></div>" +
+          '<div class="right note" style="color:var(--ink-2)">' + st.count + " purchases · <b>" + rd2(st.grams).toFixed(2) + " g</b> · <b>" + money(st.all) + "</b></div>" +
         "</div>" +
       "</div>";
   }
@@ -2070,8 +2078,8 @@
     var g = document.getElementById("pGross");
     if (!g) return;
     var net = Math.max(0, num(g.value) - num(document.getElementById("pStone").value));
-    var total = Math.round(net * num(document.getElementById("pRate").value) * (1 + num(document.getElementById("pMaking").value) / 100) * num(document.getElementById("pQty").value));
-    document.getElementById("pTotal").textContent = money(total) + "  ·  " + net.toFixed(2) + " g net";
+    var total = rd2(net * num(document.getElementById("pRate").value) * (1 + num(document.getElementById("pMaking").value) / 100) * num(document.getElementById("pQty").value));
+    document.getElementById("pTotal").textContent = money(total) + "  ·  " + rd2(net).toFixed(2) + " g net";
   }
 
   function purchaseItemChanged() {
@@ -2326,7 +2334,7 @@
       var ps = purchaseStats();
       name = "Purchases";
       fx = '=SUM(Purchases!J2:J' + (ps.count + 1) + ') → ' + money(ps.all);
-      stat = ps.monthCount + " this month · " + money(ps.unpaid) + " to pay · " + ps.grams.toFixed(1) + " g bought";
+      stat = ps.monthCount + " this month · " + money(ps.unpaid) + " to pay · " + rd2(ps.grams).toFixed(2) + " g bought";
     } else if (v === "rates") {
       name = "Rates";
       fx = '=VLOOKUP("22K",Rates!A:B,2,FALSE) → ' + money(state.rates.gold22) + "/g";
@@ -2376,5 +2384,5 @@
   route();
 })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6cb3be498b3370d',t:'MTc5NzczMzkxOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6cb3be498b3370d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
