@@ -327,6 +327,21 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   /* ---------- bills ---------- */
+  .pct-row{display:flex;gap:6px}
+  .pct-btn{flex:1;min-width:44px;min-height:44px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;border:1px solid #c9c9c9;border-radius:4px;background:#fff;color:var(--ink-2)}
+  .pct-btn.on{background:var(--green);border-color:var(--green);color:#fff}
+  .bill-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .bill-grid .span2{grid-column:span 2}
+  #billForm .field input,#billForm .field select{width:100%;min-width:0}
+  #billForm .jarti-wrap{display:flex;gap:6px;align-items:flex-start}
+  #billForm .jarti-wrap input{flex:1 1 auto;min-width:0;width:auto}
+  #billForm .pct-col{display:flex;flex-direction:column;gap:3px;flex:0 0 auto}
+  #billForm .pct-col .pct-btn{flex:none;min-width:42px;min-height:0;padding:5px 6px;font-size:11.5px;font-weight:700;border:1px solid #c9c9c9;border-radius:4px;background:#fff;color:var(--ink-2);cursor:pointer;font-family:inherit;line-height:1.1}
+  #billForm .pct-col .pct-btn.on{background:var(--green);border-color:var(--green);color:#fff}
+  #billForm .f-note{font-size:10.5px;color:var(--muted);line-height:1.35}
+  #billForm .mc-presets{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+  #billForm .mc-chip{padding:5px 9px;font:inherit;font-size:12px;font-weight:650;border:1px solid #c9c9c9;border-radius:999px;background:#fff;color:var(--ink-2);cursor:pointer;min-height:28px}
+  #billForm .mc-chip:active{background:#eaf3ee}
   #billForm input,#billForm select{font-size:16px}
   #billForm .calc{background:#f2f6f3;font-weight:650;font-variant-numeric:tabular-nums;color:#1f2a24;cursor:default}
   #billForm .calc-strong{background:#e4f0e8;color:var(--green-dark);font-size:17px}
@@ -379,6 +394,8 @@
     .search input{width:100%}
     .table-wrap table{min-width:680px}
     .form-grid{grid-template-columns:1fr}
+    .bill-grid{grid-template-columns:1fr}
+    .bill-grid .span2{grid-column:auto}
     .statusbar{gap:10px;font-size:11px;flex-wrap:wrap;padding:6px 12px calc(6px + var(--sab))}
     .zoom{display:none}
     .pagehead .sub{display:none}
@@ -795,20 +812,36 @@
   // Tax % on bills lives in Settings (0.5 by default). Old invoices keep the % they were issued at.
   function billTaxPct() { return num(state.settings.gst); }
 
-  // f: gm weights, Rs-per-tola rate, Rs money. Jarti is wastage billed as extra weight.
-  function computeBill(f, taxPct) {
-    var goldWt = rd2(f.goldWt), silverWt = rd2(f.silverWt), jartiWt = rd2(f.jartiWt);
-    var totalWt = rd2(goldWt + silverWt + jartiWt);
-    var rate = rd2(f.rate);
-    var amount = rd2(totalWt / TOLA_GRAMS * rate);
-    var making = rd2(f.making);
-    var totalAmount = rd2(amount + making);
-    var discount = rd2(f.discount);
-    var afterDiscount = rd2(totalAmount - discount);
-    var tax = rd2(afterDiscount * taxPct / 100);
+  // f: gm weights, Rs-per-gram rates, jarti %, Rs money.
+  // Amounts bill the BASE weights only (gold x gold rate + silver x silver rate);
+  // jarti feeds the total gold/silver weights but is not charged.
+    function computeBill(f, taxPct) {
+    var goldWt = rd2(f.goldWt), silverWt = rd2(f.silverWt);
+    var gPct = num(f.goldJartiPct), sPct = num(f.silverJartiPct);
+    var goldJarti = rd2(f.goldJarti != null ? num(f.goldJarti) : goldWt * gPct / 100);
+    var silverJarti = rd2(f.silverJarti != null ? num(f.silverJarti) : silverWt * sPct / 100);
+    var totalGold = rd2(goldWt + goldJarti), totalSilver = rd2(silverWt + silverJarti);
+    var goldRate = rd2(f.goldRate), silverRate = rd2(f.silverRate);
+    var goldTola = rd2(num(f.goldWt) / TOLA_GRAMS), silverTola = rd2(num(f.silverWt) / TOLA_GRAMS);   // convert the raw entry: 11.6638 gm = 1.00 tola
+    var goldAmount = rd2(totalGold * goldRate);          // Total Gold Gm x Gold Rate
+    var silverAmount = rd2(totalSilver * silverRate);    // Total Silver Gm x Silver Rate
+    var making = rd2(f.making);                          // lump making charge
+    var makingRate = rd2(f.makingRate);                  // Rs per tola
+    var makingTola = rd2(makingRate * silverTola);       // rate x Silver Tola
+    var amount = rd2(goldAmount + silverAmount + making + makingTola);   // F2
+    var discount = rd2(f.discount);                      // F3
+    var afterDiscount = rd2(amount - discount);          // F4 = F2 - F3
+    var tax = rd2(afterDiscount * taxPct / 100);         // F5 = F4 x tax %
     return {
-      goldWt: goldWt, silverWt: silverWt, jartiWt: jartiWt, totalWt: totalWt,
-      rate: rate, amount: amount, making: making, totalAmount: totalAmount,
+      goldWt: goldWt, silverWt: silverWt,
+      goldJartiPct: gPct, silverJartiPct: sPct,
+      goldJarti: goldJarti, silverJarti: silverJarti,
+      goldTola: goldTola, silverTola: silverTola,
+      totalGold: totalGold, totalSilver: totalSilver,
+      goldRate: goldRate, silverRate: silverRate,
+      goldAmount: goldAmount, silverAmount: silverAmount,
+      amount: amount, making: making, makingRate: makingRate, makingTola: makingTola,
+      totalAmount: amount,
       discount: discount, afterDiscount: afterDiscount, taxPct: taxPct,
       tax: tax, totalWithTax: rd2(afterDiscount + tax)
     };
@@ -1447,7 +1480,7 @@
 
   /* ---------------- bills (sales) ---------------- */
 
-  var billRateTouched = false;     // true once the user types their own rate on the open bill
+  var goldRateTouched = false, silverRateTouched = false;  // true once the user types their own rate
 
   function viewSales() {
     var list = state.invoices.slice().sort(function (a, b) {
@@ -1473,9 +1506,9 @@
         '<td class="muted small">' + esc(prettyDate(inv.date)) + "</td>" +
         "<td>" + esc(billCustomer(inv)) + (inv.phone ? '<div class="small muted">' + esc(inv.phone) + "</div>" : "") + "</td>" +
         "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
-        '<td class="r num">' + rd2(inv.totalWt).toFixed(2) + "</td>" +
+        '<td class="r num">' + rd2(inv.totalWt != null ? inv.totalWt : num(inv.totalGold) + num(inv.totalSilver)).toFixed(2) + "</td>" +
         '<td class="r num">' + money(inv.amount) + "</td>" +
-        '<td class="r num">' + money(inv.making) + "</td>" +
+        '<td class="r num">' + money(rd2(num(inv.making) + num(inv.makingTola))) + "</td>" +
         '<td class="r num">' + money(inv.discount) + "</td>" +
         '<td class="r num">' + money(inv.tax) + "</td>" +
         '<td class="r num strong">' + money(inv.totalWithTax) + "</td>" +
@@ -1508,52 +1541,75 @@
     return "INV-" + String(max + 1).padStart(4, "0");
   }
 
-  // today's rate for the category, in Rs per tola (rates are stored per gram)
+  // today's rate for the metal, in Rs per gram (rates are stored per gram)
   function billRateFor(category) {
-    return rd2(num(category === "silver" ? state.rates.silver : state.rates.gold22) * TOLA_GRAMS);
+    return rd2(num(category === "silver" ? state.rates.silver : state.rates.gold22));
   }
 
-  function billFormHtml(v) {
+    function billFormHtml(v) {
     var cat = v.category || "gold";
     var opts = [["gold", "Gold"], ["silver", "Silver"], ["mix", "Mix"]].map(function (o) {
       return '<option value="' + o[0] + '"' + (cat === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
     }).join("");
-    function field(id, label, control) {
-      return '<div class="field"><label for="' + id + '">' + label + "</label>" + control + "</div>";
+    function field(id, label, control, noteTxt, cls) {
+      return '<div class="field' + (cls ? " " + cls : "") + '"><label for="' + id + '">' + label + "</label>" + control +
+        (noteTxt ? '<div class="f-note">' + noteTxt + "</div>" : "") + "</div>";
     }
-    function text(id, label, val, attrs) {
-      return field(id, label, '<input type="text" id="' + id + '" value="' + esc(val) + '"' + (attrs || "") + ">");
+    function text(id, label, val, attrs, cls) {
+      return field(id, label, '<input type="text" id="' + id + '" value="' + esc(val) + '"' + (attrs || "") + ">", null, cls);
     }
-    function num0(id, label, val) {
-      return field(id, label, '<input type="number" id="' + id + '" step="0.01" min="0" inputmode="decimal" value="' + esc(val) + '">');
+    function num0(id, label, val, cls, noteTxt) {
+      return field(id, label, '<input type="number" id="' + id + '" step="0.01" min="0" inputmode="decimal" value="' + esc(val) + '">', noteTxt, cls);
     }
-    function calc(id, label, strong) {
+    function calc(id, label, strong, cls, noteTxt) {
       return field(id, label + ' <span class="auto">auto</span>',
-        '<input type="text" id="' + id + '" class="calc' + (strong ? " calc-strong" : "") + '" value="0.00" readonly tabindex="-1">');
+        '<input type="text" id="' + id + '" class="calc' + (strong ? " calc-strong" : "") + '" value="0.00" readonly tabindex="-1">', noteTxt, cls);
     }
+    function jartiField(id, label, noteTxt) {
+      var btns = [8, 10, 15, 20, 25].map(function (p) {
+        return '<button type="button" class="pct-btn" data-pct="' + p + '">' + p + "%</button>";
+      }).join("");
+      return '<div class="field"><label for="' + id + '">' + label + "</label>" +
+        '<div class="jarti-wrap"><input type="number" id="' + id + '" step="0.01" min="0" inputmode="decimal" value="0">' +
+        '<div class="pct-col" id="' + id + 'Pcts">' + btns + "</div></div>" +
+        '<div class="f-note">' + noteTxt + "</div></div>";
+    }
+    var presets = [180, 200, 225, 250, 300, 350].map(function (p) {
+      return '<button type="button" class="mc-chip" data-rate="' + p + '">' + p + "</button>";
+    }).join("");
     return '<div id="billForm">' +
-      '<div class="form-grid">' +
-        text("bNo", "Bill no.", v.no, ' autocomplete="off" autocapitalize="characters"') +
+      '<div class="form-grid bill-grid">' +
+        text("bNo", "Bill No", v.no, ' autocomplete="off" autocapitalize="characters"') +
         '<div class="field"><label for="bVoid">Void</label><div class="void-box">' +
-          '<label id="bVoidLab"><input type="checkbox" id="bVoid"> Void this bill (it was a mistake)</label></div></div>' +
-        field("bOrderDate", "Order date", '<input type="date" id="bOrderDate" value="' + esc(v.orderDate) + '">') +
-        field("bBillDate", "Billing date", '<input type="date" id="bBillDate" value="' + esc(v.date) + '">') +
+          '<label id="bVoidLab"><input type="checkbox" id="bVoid"> VOID (clickable)</label></div></div>' +
+        field("bOrderDate", "Order Date", '<input type="date" id="bOrderDate" value="' + esc(v.orderDate) + '">') +
+        field("bBillDate", "Billing Date", '<input type="date" id="bBillDate" value="' + esc(v.date) + '">') +
         field("bCategory", "Category", '<select id="bCategory">' + opts + "</select>") +
-        text("bName", "Customer name", "", ' autocomplete="off" autocapitalize="words" placeholder="Full name"') +
-        text("bAddress", "Address", "", ' autocomplete="off" autocapitalize="words" placeholder="Area, city"') +
-        field("bPhone", "Phone number", '<input type="tel" id="bPhone" inputmode="tel" autocomplete="off" placeholder="+977 …">') +
-        num0("bGold", "Gold (gm)", "0") +
-        num0("bSilver", "Silver (gm)", "0") +
-        num0("bJarti", "Jarti (gm)", "0") +
-        calc("bTotalWt", "Total weight (gm)") +
-        num0("bRate", "Rate (Rs per tola)", v.rate) +
-        calc("bAmount", "Amount (Rs)") +
-        num0("bMaking", "Making charge (Rs)", "0") +
-        calc("bTotalAmount", "Total amount (Rs)") +
-        num0("bDiscount", "Discount (Rs)", "0") +
-        calc("bAfterDisc", "Amount with discount (Rs)") +
-        calc("bTax", "Tax " + billTaxPct() + "% (Rs)") +
-        calc("bTotalTax", "Total amount with tax (Rs)", true) +
+        text("bName", "Customer Name", "", ' autocomplete="off" autocapitalize="words" placeholder="Full name"', "span2") +
+        text("bAddress", "Address", "", ' autocomplete="off" autocapitalize="words" placeholder="Area, city"', "span2") +
+        field("bPhone", "Phone Number", '<input type="tel" id="bPhone" inputmode="tel" autocomplete="off" placeholder="98xxxxxxxx">') +
+        calc("bSilverTola", "Silver Tola", false, null, "1 tola = 11.664 gm") +
+        num0("bSilver", "Silver (gm)", "0", null, "Editable - 1 tola = 11.664 gm") +
+        jartiField("bSilverJarti", "Silver Jarti (gm)", "Silver (gm) x % - editable") +
+        calc("bTotalSilver", "Total Silver Weight (gm)") +
+        num0("bSilverRate", "Silver Rate (gm)", v.silverRate) +
+        calc("bGoldTola", "Gold Tola", false, null, "1 tola = 11.664 gm") +
+        num0("bGold", "Gold (gm)", "0", null, "Editable - 1 tola = 11.664 gm") +
+        jartiField("bGoldJarti", "Gold Jarti (gm)", "Gold (gm) x % - editable") +
+        calc("bTotalGold", "Total Gold Weight (gm)") +
+        num0("bGoldRate", "Gold Rate (gm)", v.goldRate) +
+        calc("bSilverAmt", "Silver Amount", false, null, "Total Silver Gm x Silver Rate") +
+        calc("bGoldAmt", "Gold Amount", false, null, "Total Gold Gm x Gold Rate") +
+        num0("bMaking", "Making Charge", "0") +
+        field("bMakingRate", "Making Charge / Tola",
+          '<input type="number" id="bMakingRate" step="0.01" min="0" inputmode="decimal" value="0">' +
+          '<div class="mc-presets" id="mcPresets">' + presets + "</div>",
+          "x Silver Tola - added to Amount", "span2") +
+        calc("bAmount", "Amount", false, "span2", "F2 = Silver + Gold + Making + Rate x Silver Tola") +
+        num0("bDiscount", "Discount Amount", "0", null, "F3") +
+        calc("bAfterDisc", "Amount with Discount", false, "span2", "F4 = F2 - F3") +
+        calc("bTax", "Tax " + billTaxPct() + "%", false, "span2", "F5 = F4 x tax %") +
+        calc("bTotalTax", "Total Amount", true, "span2", "F4 + F5") +
       "</div>" +
       '<p class="note" style="margin:10px 0 0">Saved bills keep their number. A void bill stays in the list but is left out of every total.</p>' +
       '<p class="bill-err" id="billErr"></p>' +
@@ -1561,10 +1617,12 @@
   }
 
   function openNewBill() {
-    billRateTouched = false;
+    goldRateTouched = false;
+    silverRateTouched = false;
     var day = today();
     openModal("New bill",
-      billFormHtml({ no: nextBillNo(), orderDate: day, date: day, rate: billRateFor("gold").toFixed(2) }),
+      billFormHtml({ no: nextBillNo(), orderDate: day, date: day,
+        goldRate: billRateFor("gold").toFixed(2), silverRate: billRateFor("silver").toFixed(2) }),
       '<div class="bill-foot-total">Total with tax<b id="bFootTotal">Rs 0.00</b></div>' +
       '<button class="btn ghost" data-action="close-modal">Cancel</button>' +
       '<button class="btn" data-action="save-bill" data-print="1">Save &amp; print</button>' +
@@ -1572,8 +1630,12 @@
     recalcBill();
   }
 
-  function readBillForm() {
+    function readBillForm() {
     function val(id) { var el = document.getElementById(id); return el ? el.value : ""; }
+    function pct(id) {
+      var on = document.querySelector("#" + id + " .pct-btn.on");
+      return on ? num(on.getAttribute("data-pct")) : 0;
+    }
     var vo = document.getElementById("bVoid");
     return {
       no: String(val("bNo")).trim(),
@@ -1583,12 +1645,17 @@
       customerName: String(val("bName")).trim(),
       address: String(val("bAddress")).trim(),
       phone: String(val("bPhone")).trim(),
-      goldWt: num(val("bGold")), silverWt: num(val("bSilver")), jartiWt: num(val("bJarti")),
-      rate: num(val("bRate")), making: num(val("bMaking")), discount: num(val("bDiscount"))
+      goldWt: num(val("bGold")), silverWt: num(val("bSilver")),
+      goldJarti: num(val("bGoldJarti")), silverJarti: num(val("bSilverJarti")),
+      goldRate: num(val("bGoldRate")), silverRate: num(val("bSilverRate")),
+      goldJartiPct: pct("bGoldJartiPcts"), silverJartiPct: pct("bSilverJartiPcts"),
+      making: num(val("bMaking")), makingRate: num(val("bMakingRate")),
+      discount: num(val("bDiscount"))
     };
   }
 
   // returns null when the bill is fine, else the message and the field to focus
+    // returns null when the bill is fine, else the message and the field to focus
   function billError(f) {
     if (!f.no) return { id: "bNo", msg: "Enter a bill number." };
     var key = f.no.toLowerCase();
@@ -1597,12 +1664,15 @@
     }
     if (!f.date) return { id: "bBillDate", msg: "Pick the billing date." };
     if (!f.customerName) return { id: "bName", msg: "Enter the customer name." };
-    if ([f.goldWt, f.silverWt, f.jartiWt, f.rate, f.making, f.discount].some(function (n) { return n < 0; })) {
-      return { id: "bGold", msg: "Values cannot be negative." };
+    var neg = [["goldWt", "bGold"], ["silverWt", "bSilver"], ["goldJarti", "bGoldJarti"], ["silverJarti", "bSilverJarti"],
+      ["goldRate", "bGoldRate"], ["silverRate", "bSilverRate"], ["making", "bMaking"], ["makingRate", "bMakingRate"], ["discount", "bDiscount"]];
+    for (var j = 0; j < neg.length; j++) {
+      if (num(f[neg[j][0]]) < 0) return { id: neg[j][1], msg: "Values cannot be negative." };
     }
-    if (f.goldWt + f.silverWt + f.jartiWt <= 0) return { id: "bGold", msg: "Enter gold, silver or jarti weight." };
-    if (f.rate <= 0) return { id: "bRate", msg: "Enter the rate per tola." };
-    if (f.discount > computeBill(f, billTaxPct()).totalAmount) return { id: "bDiscount", msg: "Discount is more than the total amount." };
+    if (f.goldWt + f.silverWt <= 0) return { id: "bGold", msg: "Enter gold or silver weight." };
+    if (f.goldWt > 0 && f.goldRate <= 0) return { id: "bGoldRate", msg: "Enter the gold rate per gram." };
+    if (f.silverWt > 0 && f.silverRate <= 0) return { id: "bSilverRate", msg: "Enter the silver rate per gram." };
+    if (f.discount > computeBill(f, billTaxPct()).amount) return { id: "bDiscount", msg: "Discount cannot exceed the amount (F2)." };
     return null;
   }
 
@@ -1621,23 +1691,52 @@
     return rec;
   }
 
-  function recalcBill() {
+    function recalcBill() {
     var f = readBillForm();
     var t = computeBill(f, billTaxPct());
     function put(id, value) { var el = document.getElementById(id); if (el) el.value = rd2(value).toFixed(2); }
-    put("bTotalWt", t.totalWt); put("bAmount", t.amount); put("bTotalAmount", t.totalAmount);
-    put("bAfterDisc", t.afterDiscount); put("bTax", t.tax); put("bTotalTax", t.totalWithTax);
+    put("bGoldTola", t.goldTola); put("bSilverTola", t.silverTola);
+    put("bTotalGold", t.totalGold); put("bTotalSilver", t.totalSilver);
+    put("bGoldAmt", t.goldAmount); put("bSilverAmt", t.silverAmount);
+    put("bAmount", t.amount);
+    put("bAfterDisc", t.afterDiscount);
+    put("bTax", t.tax); put("bTotalTax", t.totalWithTax);
     var foot = document.getElementById("bFootTotal");
     if (foot) foot.textContent = money(t.totalWithTax);
   }
 
-  function onBillEdit(e) {
+    function onBillEdit(e) {
     var t = e.target;
     if (!t || !t.closest || !t.closest("#billForm")) return;
-    if (t.id === "bRate" && e.type === "input") billRateTouched = true;
-    if (t.id === "bCategory" && !billRateTouched) {
-      var r = document.getElementById("bRate");
-      if (r) r.value = billRateFor(t.value).toFixed(2);
+    if (t.id === "bGoldRate" && e.type === "input") goldRateTouched = true;
+    if (t.id === "bSilverRate" && e.type === "input") silverRateTouched = true;
+    if (t.id === "bCategory") {
+      if (!goldRateTouched) {
+        var gr = document.getElementById("bGoldRate");
+        if (gr) gr.value = billRateFor("gold").toFixed(2);
+      }
+      if (!silverRateTouched) {
+        var sr = document.getElementById("bSilverRate");
+        if (sr) sr.value = billRateFor("silver").toFixed(2);
+      }
+    }
+    function put(id, value) { var el = document.getElementById(id); if (el) el.value = rd2(value).toFixed(2); }
+    function followJarti(wtId, jartiId, colId) {
+      var col = document.getElementById(colId);
+      var on = col && col.querySelector(".pct-btn.on");
+      if (!on) return;
+      var wt = num((document.getElementById(wtId) || {}).value);
+      put(jartiId, wt * num(on.getAttribute("data-pct")) / 100);
+    }
+    if (t.id === "bGold") { put("bGoldTola", num(t.value) / TOLA_GRAMS); followJarti("bGold", "bGoldJarti", "bGoldJartiPcts"); }
+    if (t.id === "bSilver") { put("bSilverTola", num(t.value) / TOLA_GRAMS); followJarti("bSilver", "bSilverJarti", "bSilverJartiPcts"); }
+    if (t.id === "bGoldJarti" && e.type === "input") {
+      var gc = document.getElementById("bGoldJartiPcts");
+      if (gc) Array.prototype.forEach.call(gc.children, function (x) { x.classList.remove("on"); });
+    }
+    if (t.id === "bSilverJarti" && e.type === "input") {
+      var sc = document.getElementById("bSilverJartiPcts");
+      if (sc) Array.prototype.forEach.call(sc.children, function (x) { x.classList.remove("on"); });
     }
     var box = document.getElementById("bVoidLab"), voidOn = document.getElementById("bVoid");
     if (box) box.classList.toggle("on", !!(voidOn && voidOn.checked));
@@ -1645,6 +1744,32 @@
   }
   document.addEventListener("input", onBillEdit);
   document.addEventListener("change", onBillEdit);
+
+  // jarti % chips: click to pick 8/10/15/20/25, click again to clear; fills the editable jarti box
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".pct-btn") : null;
+    if (!b || !document.getElementById("billForm")) return;
+    var col = b.parentElement;
+    var wasOn = b.classList.contains("on");
+    Array.prototype.forEach.call(col.children, function (x) { x.classList.remove("on"); });
+    if (!wasOn) b.classList.add("on");
+    var jid = String(col.id || "").replace(/Pcts$/, "");
+    var wtId = jid === "bGoldJarti" ? "bGold" : "bSilver";
+    var on = col.querySelector(".pct-btn.on");
+    var wt = num((document.getElementById(wtId) || {}).value);
+    var jv = document.getElementById(jid);
+    if (jv && jid) jv.value = on ? rd2(wt * num(on.getAttribute("data-pct")) / 100).toFixed(2) : "0.00";
+    recalcBill();
+  });
+
+  // making charge / tola presets: Rs per tola, multiplied by silver tola inside F2
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".mc-chip") : null;
+    if (!b || !document.getElementById("billForm")) return;
+    var el = document.getElementById("bMakingRate");
+    if (el) el.value = num(b.getAttribute("data-rate")).toFixed(2);
+    recalcBill();
+  });
 
   /* ---------------- customers ---------------- */
 
@@ -1809,16 +1934,34 @@
         '<div class="muted">' + esc(inv.phone || "—") + (inv.address ? " · " + esc(inv.address) : "") + "</div></div>" +
         '<div style="text-align:right">' + stamp + "</div>" +
       "</div>" +
-      '<table><thead><tr><th>Category</th><th class="r">Gold (gm)</th><th class="r">Silver (gm)</th><th class="r">Jarti (gm)</th>' +
-        '<th class="r">Total weight (gm)</th><th class="r">Rate / tola</th></tr></thead><tbody><tr>' +
-        "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
-        '<td class="r">' + rd2(inv.goldWt).toFixed(2) + '</td><td class="r">' + rd2(inv.silverWt).toFixed(2) + "</td>" +
-        '<td class="r">' + rd2(inv.jartiWt).toFixed(2) + '</td><td class="r">' + rd2(inv.totalWt).toFixed(2) + "</td>" +
-        '<td class="r">' + money(inv.rate) + "</td></tr></tbody></table>" +
-      '<table style="margin-top:14px;max-width:380px;margin-left:auto"><tbody>' +
-        sumRow("Amount (metal value)", money(inv.amount)) +
-        sumRow("Making charge", money(inv.making)) +
-        sumRow("Total amount", money(inv.totalAmount)) +
+      (inv.goldRate != null || inv.silverRate != null
+        ? '<table><thead><tr><th>Category</th><th class="r">Gold (gm)</th><th class="r">Gold jarti</th><th class="r">Total gold</th>' +
+          '<th class="r">Silver (gm)</th><th class="r">Silver jarti</th><th class="r">Total silver</th>' +
+          '<th class="r">Gold rate</th><th class="r">Silver rate</th></tr></thead><tbody><tr>' +
+          "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
+          '<td class="r">' + rd2(inv.goldWt).toFixed(2) + '</td><td class="r">' + rd2(inv.goldJarti).toFixed(2) +
+          '</td><td class="r">' + rd2(inv.totalGold).toFixed(2) + "</td>" +
+          '<td class="r">' + rd2(inv.silverWt).toFixed(2) + '</td><td class="r">' + rd2(inv.silverJarti).toFixed(2) +
+          '</td><td class="r">' + rd2(inv.totalSilver).toFixed(2) + "</td>" +
+          '<td class="r">' + money(inv.goldRate) + '/g</td><td class="r">' + money(inv.silverRate) + "/g</td></tr></tbody></table>"
+        : '<table><thead><tr><th>Category</th><th class="r">Gold (gm)</th><th class="r">Silver (gm)</th><th class="r">Jarti (gm)</th>' +
+          '<th class="r">Total weight (gm)</th><th class="r">Rate / tola</th></tr></thead><tbody><tr>' +
+          "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
+          '<td class="r">' + rd2(inv.goldWt).toFixed(2) + '</td><td class="r">' + rd2(inv.silverWt).toFixed(2) + "</td>" +
+          '<td class="r">' + rd2(num(inv.jartiWt)).toFixed(2) + '</td><td class="r">' + rd2(num(inv.totalWt)).toFixed(2) + "</td>" +
+          '<td class="r">' + money(inv.rate) + "</td></tr></tbody></table>") +
+      '<table style="margin-top:14px;max-width:430px;margin-left:auto"><tbody>' +
+        (inv.makingRate != null
+          ? sumRow("Silver amount", money(inv.silverAmount)) +
+            sumRow("Gold amount", money(inv.goldAmount)) +
+            sumRow("Making charge", money(inv.making)) +
+            (num(inv.makingRate) > 0
+              ? sumRow("Making @ " + money(inv.makingRate) + "/tola x " + rd2(inv.silverTola).toFixed(2) + " tola", money(inv.makingTola))
+              : "") +
+            sumRow("Amount", money(inv.amount))
+          : sumRow("Amount (metal value)", money(inv.amount)) +
+            sumRow("Making charge", money(inv.making)) +
+            sumRow("Total amount", money(inv.totalAmount))) +
         sumRow("Less discount", money(inv.discount)) +
         sumRow("Amount with discount", money(inv.afterDiscount)) +
         sumRow("Tax " + num(inv.taxPct) + "%", money(inv.tax)) +
@@ -1998,7 +2141,7 @@
       if (editingId) {
         var curC = customerById(editingId);
         if (curC) Object.keys(rec2).forEach(function (k) { curC[k] = rec2[k]; });
-        toast("Customer updated");
+        toast("Item updated");
       } else {
         rec2.id = "c_" + Math.random().toString(36).slice(2, 8);
         rec2.joined = today();
@@ -2573,5 +2716,5 @@
   route();
 })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6cdf16b5b928e56',t:'MTc5Nzc2MjMyNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6cdf16b5b928e56',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
