@@ -515,7 +515,7 @@
     <div class="ab-right">
       <span class="chip" id="rateChip"><span class="dot"></span> 22K —</span>
       <span class="chip" id="dateChip">—</span>
-      <span class="saved"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg> Saved locally</span>
+      <span class="saved" id="savedChip"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span id="savedChipText"> Saved locally</span></span>
     </div>
   </header>
 
@@ -1065,8 +1065,58 @@
     } catch (e) { return null; }
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage full or blocked */ }
+    try { state.savedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage full or blocked */ }
+    scheduleServerSave();
   }
+
+  /* keep the same values on every device: the state is also kept on the site */
+  var _srvTimer = null, _srvOk = false;
+  function scheduleServerSave() {
+    if (typeof fetch !== "function") return;
+    clearTimeout(_srvTimer);
+    _srvTimer = setTimeout(pushServer, 400);          // debounce bursts of saves
+  }
+  function pushServer() {
+    clearTimeout(_srvTimer); _srvTimer = null;
+    if (typeof fetch !== "function") return;
+    try {
+      fetch("api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) })
+        .then(function (r) { _srvOk = !!(r && r.ok); updateSavedChip(); })
+        .catch(function () { _srvOk = false; updateSavedChip(); });   // offline -> stays saved locally
+    } catch (e) { _srvOk = false; updateSavedChip(); }
+  }
+  function loadServer(cb) {
+    if (typeof fetch !== "function") return cb(null);
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; cb(null); } }, 2500);
+    function finish(v) { if (done) return; done = true; clearTimeout(t); cb(v); }
+    try {
+      fetch("api/data", { cache: "no-store" })
+        .then(function (r) { return (r && r.ok) ? r.json() : null; })
+        .then(function (j) {
+          var s = j && j.data;
+          if (s && s.items && s.customers && s.invoices && s.rates) { _srvOk = true; finish(s); }
+          else finish(null);
+        })
+        .catch(function () { finish(null); });
+    } catch (e) { finish(null); }
+  }
+  // the newer copy wins: whatever was saved last is the truth
+  function pickBootState(srv, loc) {
+    if (srv && loc) return num(srv.savedAt || 0) >= num(loc.savedAt || 0) ? srv : loc;
+    return srv || loc || null;
+  }
+  function updateSavedChip() {
+    var t = document.getElementById("savedChipText");
+    if (t) t.textContent = _srvOk ? " Saved on site" : " Saved locally";
+  }
+  window.addEventListener("pagehide", function () {     // flush the last keystrokes on close
+    if (!_srvTimer || typeof fetch !== "function") return;
+    clearTimeout(_srvTimer); _srvTimer = null;
+    try {
+      fetch("api/data", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) });
+    } catch (e) { /* page is already gone */ }
+  });
 
   /* ------------------------------------------------------------------ *
    *  Small UI helpers
@@ -2932,43 +2982,50 @@
    *  Boot
    * ------------------------------------------------------------------ */
 
-  state = load();
-  var fresh = !state;
-  if (!state) state = seed();
-  else if (state.settings && /^aurum jewellers$/i.test(String(state.settings.company || "").trim())) {
-    state.settings.company = "PRAKASH JYASA PASA";
-    save();
-  }
-
-  // repair anything missing from an older save
-  if (!state.settings) state.settings = { company: "PRAKASH JYASA PASA", address: "", pan: "", gst: 0.5 };
-  if (!state.settings.address || state.settings.address === "Durbar Marg, Kathmandu 44600") state.settings.address = "";
-  if (state.settings.pan === "601234567") state.settings.pan = "";
-  if (!state.settings.taxBillsV2) { state.settings.gst = 0.5; state.settings.taxBillsV2 = true; save(); }   // bills tax 0.5%
-  if (!state.rates.history) state.rates.history = [];
-  if (!state.purchases) state.purchases = [];
-  state.items.forEach(function (it) {
-    if (it.stoneValue == null) it.stoneValue = 0;
-    if (it.makingTola == null) {              // legacy % entries -> Rs per tola at current rates
-      it.makingTola = rd2(num(it.makingPct) / 100 * rateOf(it) * TOLA_GRAMS);
-      delete it.makingPct;
+  // boot: use the copy kept on the site when it is newer (same values on every
+  // device), otherwise this browser's local copy; then repair and render
+  loadServer(function (srvState) {
+    var localState = load();
+    state = pickBootState(srvState, localState);
+    var fresh = !state;
+    if (!state) state = seed();
+    else if (state.settings && /^aurum jewellers$/i.test(String(state.settings.company || "").trim())) {
+      state.settings.company = "PRAKASH JYASA PASA";
+      save();
     }
-  });
-  var billsMigrated = 0;
-  state.invoices.forEach(function (inv) {
-    if (inv.v >= 2) return;                                   // already a bill
-    (inv.lines || []).forEach(function (l) {
-      if (l.makingTola == null) l.makingTola = rd2(num(l.makingPct) / 100 * num(l.rate) * TOLA_GRAMS);
-    });
-    migrateLegacyInvoice(inv);
-    billsMigrated++;
-  });
-  if (billsMigrated) save();
-  migrateLegacyPurchases(); // old supplier purchases -> party + gold/silver fields
 
-  if (fresh) save();
-  route();
+    // repair anything missing from an older save
+    if (!state.settings) state.settings = { company: "PRAKASH JYASA PASA", address: "", pan: "", gst: 0.5 };
+    if (!state.settings.address || state.settings.address === "Durbar Marg, Kathmandu 44600") state.settings.address = "";
+    if (state.settings.pan === "601234567") state.settings.pan = "";
+    if (!state.settings.taxBillsV2) { state.settings.gst = 0.5; state.settings.taxBillsV2 = true; save(); }   // bills tax 0.5%
+    if (!state.rates.history) state.rates.history = [];
+    if (!state.purchases) state.purchases = [];
+    state.items.forEach(function (it) {
+      if (it.stoneValue == null) it.stoneValue = 0;
+      if (it.makingTola == null) {              // legacy % entries -> Rs per tola at current rates
+        it.makingTola = rd2(num(it.makingPct) / 100 * rateOf(it) * TOLA_GRAMS);
+        delete it.makingPct;
+      }
+    });
+    var billsMigrated = 0;
+    state.invoices.forEach(function (inv) {
+      if (inv.v >= 2) return;                                   // already a bill
+      (inv.lines || []).forEach(function (l) {
+        if (l.makingTola == null) l.makingTola = rd2(num(l.makingPct) / 100 * num(l.rate) * TOLA_GRAMS);
+      });
+      migrateLegacyInvoice(inv);
+      billsMigrated++;
+    });
+    if (billsMigrated) save();
+    migrateLegacyPurchases(); // old supplier purchases -> party + gold/silver fields
+
+    if (fresh) save();
+    scheduleServerSave();   // make sure the copy on the site matches this device
+    updateSavedChip();
+    route();
+  });
 })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6d4f8e24c2d9e3e',t:'MTc5NzgzNjAzMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6d4f8e24c2d9e3e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
