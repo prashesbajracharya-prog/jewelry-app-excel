@@ -354,6 +354,38 @@
   .bill-err:empty{display:none}
   .bill-foot-total{margin-right:auto;font-size:12px;color:var(--muted);line-height:1.25}
   .bill-foot-total b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .add-item-bar{display:flex;align-items:center;gap:10px;margin:16px 0 10px;flex-wrap:wrap}
+  .add-item-bar .ai-label{font-size:13.5px;font-weight:750;color:var(--ink-2)}
+  .metal-btn{font:inherit;font-size:13.5px;font-weight:700;padding:9px 20px;border-radius:9px;cursor:pointer;border:1.5px solid transparent;min-height:44px}
+  .metal-btn.gold{background:#fdf3d8;border-color:#e7c766;color:#8a6d1a}
+  .metal-btn.gold:active{background:#f7e6b0}
+  .metal-btn.silver{background:#eef1f4;border-color:#c3cbd4;color:#4d5a67}
+  .metal-btn.silver:active{background:#e1e6eb}
+  .empty-items{border:1.5px dashed #cfd6dc;border-radius:9px;padding:18px 14px;text-align:center;color:var(--muted);font-size:13.5px}
+  .items-table{min-width:920px}
+  .items-table th{font-size:11px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);padding:7px 8px;white-space:nowrap}
+  .items-table td{padding:8px;font-size:13px;vertical-align:top}
+  .bill-sum{display:flex;justify-content:flex-end;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--muted)}
+  .bill-sum b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .item-overlay{position:fixed;inset:0;background:rgba(30,30,30,.5);z-index:70;display:flex;align-items:flex-start;justify-content:center;padding:26px 20px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .item-overlay[hidden]{display:none}
+  .item-panel{background:#fff;border-radius:12px;width:100%;max-width:840px;box-shadow:0 18px 44px rgba(0,0,0,.32);overflow:hidden;animation:itempop .16s ease}
+  @keyframes itempop{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+  .item-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;font-weight:800;letter-spacing:.05em;font-size:13px;color:#fff}
+  .item-head.gold{background:#a8811c}
+  .item-head.silver{background:#6b7785}
+  .item-close{background:rgba(255,255,255,.22);border:0;color:#fff;font-size:16px;width:34px;height:34px;border-radius:8px;cursor:pointer;line-height:1}
+  .item-body{padding:16px}
+  .item-err{color:var(--red);font-size:13px;margin:0 0 10px}
+  .item-err:empty{display:none}
+  .item-actions{display:flex;gap:10px;justify-content:flex-end;padding:0 16px 16px;flex-wrap:wrap}
+  .item-actions .btn{min-height:44px}
+  @media (max-width:600px){
+    .item-overlay{padding:0}
+    .item-panel{max-width:none;border-radius:0;min-height:100%}
+    .item-body{padding:14px}
+    .metal-btn{flex:1 1 auto}
+  }
   tr.void-row td:not(:last-child){opacity:.5;text-decoration:line-through}
 
   /* ---------- status bar ---------- */
@@ -815,35 +847,29 @@
   // f: gm weights, Rs-per-gram rates, jarti %, Rs money.
   // Amounts bill the BASE weights only (gold x gold rate + silver x silver rate);
   // jarti feeds the total gold/silver weights but is not charged.
-    function computeBill(f, taxPct) {
-    var goldWt = rd2(f.goldWt), silverWt = rd2(f.silverWt);
-    var gPct = num(f.goldJartiPct), sPct = num(f.silverJartiPct);
-    var goldJarti = rd2(f.goldJarti != null ? num(f.goldJarti) : goldWt * gPct / 100);
-    var silverJarti = rd2(f.silverJarti != null ? num(f.silverJarti) : silverWt * sPct / 100);
-    var totalGold = rd2(goldWt + goldJarti), totalSilver = rd2(silverWt + silverJarti);
-    var goldRate = rd2(f.goldRate), silverRate = rd2(f.silverRate);
-    var goldTola = rd2(num(f.goldWt) / TOLA_GRAMS), silverTola = rd2(num(f.silverWt) / TOLA_GRAMS);   // convert the raw entry: 11.6638 gm = 1.00 tola
-    var goldAmount = rd2(totalGold * goldRate);          // Total Gold Gm x Gold Rate
-    var silverAmount = rd2(totalSilver * silverRate);    // Total Silver Gm x Silver Rate
-    var making = rd2(f.making);                          // lump making charge
-    var makingRate = rd2(f.makingRate);                  // Rs per tola
-    var makingTola = rd2(makingRate * silverTola);       // rate x Silver Tola
-    var amount = rd2(goldAmount + silverAmount + making + makingTola);   // F2
-    var discount = rd2(f.discount);                      // F3
-    var afterDiscount = rd2(amount - discount);          // F4 = F2 - F3
-    var tax = rd2(afterDiscount * taxPct / 100);         // F5 = F4 x tax %
+    // one invoice line: its own weight, rate, making, discount and tax
+  function computeItem(f, taxPct) {
+    var metal = f.metal === "silver" ? "silver" : "gold";
+    var wt = rd2(f.wt);
+    var tola = rd2(num(f.wt) / TOLA_GRAMS);        // 11.6638 gm = 1 tola
+    var jarti = rd2(f.jarti);
+    var jartiPct = num(f.jartiPct);
+    var totalWt = rd2(wt + jarti);
+    var rate = rd2(f.rate);
+    var amount = rd2(totalWt * rate);              // total gm x rate
+    var makingRate = rd2(f.makingRate);
+    var making = metal === "silver" ? rd2(makingRate * tola) : rd2(f.making);
+    var itemAmount = rd2(amount + making);
+    var discount = rd2(f.discount);
+    var afterDisc = rd2(itemAmount - discount);
+    var tax = rd2(afterDisc * taxPct / 100);
+    var total = rd2(afterDisc + tax);
     return {
-      goldWt: goldWt, silverWt: silverWt,
-      goldJartiPct: gPct, silverJartiPct: sPct,
-      goldJarti: goldJarti, silverJarti: silverJarti,
-      goldTola: goldTola, silverTola: silverTola,
-      totalGold: totalGold, totalSilver: totalSilver,
-      goldRate: goldRate, silverRate: silverRate,
-      goldAmount: goldAmount, silverAmount: silverAmount,
-      amount: amount, making: making, makingRate: makingRate, makingTola: makingTola,
-      totalAmount: amount,
-      discount: discount, afterDiscount: afterDiscount, taxPct: taxPct,
-      tax: tax, totalWithTax: rd2(afterDiscount + tax)
+      name: String(f.name || "").trim(), metal: metal,
+      wt: wt, tola: tola, jarti: jarti, jartiPct: jartiPct, totalWt: totalWt,
+      rate: rate, amount: amount, making: making, makingRate: makingRate,
+      itemAmount: itemAmount, discount: discount, afterDisc: afterDisc,
+      taxPct: taxPct, tax: tax, total: total
     };
   }
 
@@ -1480,7 +1506,7 @@
 
   /* ---------------- bills (sales) ---------------- */
 
-  var goldRateTouched = false, silverRateTouched = false;  // true once the user types their own rate
+  var billItems = [], billEditingIdx = -1, billItemMetal = "gold";  // items added to the bill being filled
 
   function viewSales() {
     var list = state.invoices.slice().sort(function (a, b) {
@@ -1547,116 +1573,279 @@
   }
 
     function billFormHtml(v) {
-    var cat = v.category || "gold";
-    var opts = [["gold", "Gold"], ["silver", "Silver"], ["mix", "Mix"]].map(function (o) {
-      return '<option value="' + o[0] + '"' + (cat === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-    }).join("");
-    function field(id, label, control, noteTxt, cls) {
-      return '<div class="field' + (cls ? " " + cls : "") + '"><label for="' + id + '">' + label + "</label>" + control +
-        (noteTxt ? '<div class="f-note">' + noteTxt + "</div>" : "") + "</div>";
+    function field(id, label, control, cls) {
+      return '<div class="field' + (cls ? " " + cls : "") + '"><label for="' + id + '">' + label + "</label>" + control + "</div>";
     }
-    function text(id, label, val, attrs, cls) {
-      return field(id, label, '<input type="text" id="' + id + '" value="' + esc(val) + '"' + (attrs || "") + ">", null, cls);
-    }
-    function num0(id, label, val, cls, noteTxt) {
-      return field(id, label, '<input type="number" id="' + id + '" step="0.01" min="0" inputmode="decimal" value="' + esc(val) + '">', noteTxt, cls);
-    }
-    function calc(id, label, strong, cls, noteTxt) {
-      return field(id, label + ' <span class="auto">auto</span>',
-        '<input type="text" id="' + id + '" class="calc' + (strong ? " calc-strong" : "") + '" value="0.00" readonly tabindex="-1">', noteTxt, cls);
-    }
-    function jartiField(id, label, noteTxt) {
-      var btns = [8, 10, 15, 20, 25].map(function (p) {
-        return '<button type="button" class="pct-btn" data-pct="' + p + '">' + p + "%</button>";
-      }).join("");
-      return '<div class="field"><label for="' + id + '">' + label + "</label>" +
-        '<div class="jarti-wrap"><input type="number" id="' + id + '" step="0.01" min="0" inputmode="decimal" value="0">' +
-        '<div class="pct-col" id="' + id + 'Pcts">' + btns + "</div></div>" +
-        '<div class="f-note">' + noteTxt + "</div></div>";
-    }
-    var presets = [180, 200, 225, 250, 300, 350].map(function (p) {
-      return '<button type="button" class="mc-chip" data-rate="' + p + '">' + p + "</button>";
-    }).join("");
     return '<div id="billForm">' +
       '<div class="form-grid bill-grid">' +
-        text("bNo", "Bill No", v.no, ' autocomplete="off" autocapitalize="characters"') +
+        field("bNo", "Bill No", '<input type="text" id="bNo" value="' + esc(v.no) + '" autocomplete="off" autocapitalize="characters">') +
         '<div class="field"><label for="bVoid">Void</label><div class="void-box">' +
           '<label id="bVoidLab"><input type="checkbox" id="bVoid"> VOID (clickable)</label></div></div>' +
         field("bOrderDate", "Order Date", '<input type="date" id="bOrderDate" value="' + esc(v.orderDate) + '">') +
         field("bBillDate", "Billing Date", '<input type="date" id="bBillDate" value="' + esc(v.date) + '">') +
-        field("bCategory", "Category", '<select id="bCategory">' + opts + "</select>") +
-        text("bName", "Customer Name", "", ' autocomplete="off" autocapitalize="words" placeholder="Full name"', "span2") +
-        text("bAddress", "Address", "", ' autocomplete="off" autocapitalize="words" placeholder="Area, city"', "span2") +
+        field("bName", "Customer Name", '<input type="text" id="bName" value="" autocomplete="off" autocapitalize="words" placeholder="Full name">', "span2") +
+        field("bAddress", "Address", '<input type="text" id="bAddress" value="" autocomplete="off" autocapitalize="words" placeholder="Area, city">', "span2") +
         field("bPhone", "Phone Number", '<input type="tel" id="bPhone" inputmode="tel" autocomplete="off" placeholder="98xxxxxxxx">') +
-        calc("bSilverTola", "Silver Tola", false, null, "1 tola = 11.664 gm") +
-        num0("bSilver", "Silver (gm)", "0", null, "Editable - 1 tola = 11.664 gm") +
-        jartiField("bSilverJarti", "Silver Jarti (gm)", "Silver (gm) x % - editable") +
-        calc("bTotalSilver", "Total Silver Weight (gm)") +
-        num0("bSilverRate", "Silver Rate (gm)", v.silverRate) +
-        calc("bGoldTola", "Gold Tola", false, null, "1 tola = 11.664 gm") +
-        num0("bGold", "Gold (gm)", "0", null, "Editable - 1 tola = 11.664 gm") +
-        jartiField("bGoldJarti", "Gold Jarti (gm)", "Gold (gm) x % - editable") +
-        calc("bTotalGold", "Total Gold Weight (gm)") +
-        num0("bGoldRate", "Gold Rate (gm)", v.goldRate) +
-        calc("bSilverAmt", "Silver Amount", false, null, "Total Silver Gm x Silver Rate") +
-        calc("bGoldAmt", "Gold Amount", false, null, "Total Gold Gm x Gold Rate") +
-        num0("bMaking", "Making Charge", "0") +
-        field("bMakingRate", "Making Charge / Tola",
-          '<input type="number" id="bMakingRate" step="0.01" min="0" inputmode="decimal" value="0">' +
-          '<div class="mc-presets" id="mcPresets">' + presets + "</div>",
-          "x Silver Tola - added to Amount", "span2") +
-        calc("bAmount", "Amount", false, "span2", "F2 = Silver + Gold + Making + Rate x Silver Tola") +
-        num0("bDiscount", "Discount Amount", "0", null, "F3") +
-        calc("bAfterDisc", "Amount with Discount", false, "span2", "F4 = F2 - F3") +
-        calc("bTax", "Tax " + billTaxPct() + "%", false, "span2", "F5 = F4 x tax %") +
-        calc("bTotalTax", "Total Amount", true, "span2", "F4 + F5") +
       "</div>" +
+      '<div class="add-item-bar"><span class="ai-label">Add Item</span>' +
+        '<button type="button" class="metal-btn gold" id="itGoldBtn" data-action="open-item" data-metal="gold">+ Gold</button>' +
+        '<button type="button" class="metal-btn silver" id="itSilverBtn" data-action="open-item" data-metal="silver">+ Silver</button></div>' +
+      '<div class="bill-items" id="billItems"></div>' +
+      '<div class="bill-sum" id="billSum"></div>' +
       '<p class="note" style="margin:10px 0 0">Saved bills keep their number. A void bill stays in the list but is left out of every total.</p>' +
       '<p class="bill-err" id="billErr"></p>' +
+      '<div class="item-overlay" id="itemOverlay" hidden></div>' +
     "</div>";
   }
 
-  function openNewBill() {
-    goldRateTouched = false;
-    silverRateTouched = false;
+  // ---- gold / silver item popup ----
+  function itemPanelHtml(metal, item) {
+    var isGold = metal !== "silver";
+    var M = isGold ? "Gold" : "Silver";
+    function fld(id, label, control, cls, note) {
+      return '<div class="field' + (cls ? " " + cls : "") + '"><label for="' + id + '">' + label + "</label>" + control +
+        (note ? '<div class="f-note">' + note + "</div>" : "") + "</div>";
+    }
+    function numIn(id, val) {
+      return '<input type="number" id="' + id + '" step="0.01" min="0" inputmode="decimal" value="' + esc(val == null ? 0 : val) + '">';
+    }
+    function auto(id, strong) {
+      return '<input type="text" id="' + id + '" class="calc' + (strong ? " calc-strong" : "") + '" value="0.00" readonly tabindex="-1">';
+    }
+    var wt = item ? item.wt : 0, jarti = item ? item.jarti : 0, pct = item ? num(item.jartiPct) : 0;
+    var jartiBtns = [8, 10, 15, 20, 25].map(function (p) {
+      return '<button type="button" class="pct-btn' + (pct === p ? " on" : "") + '" data-pct="' + p + '">' + p + "%</button>";
+    }).join("");
+    var making;
+    if (isGold) {
+      making = fld("itMaking", "Making Charge", numIn("itMaking", item ? item.making : 0));
+    } else {
+      var mc = [180, 200, 225, 250, 300, 350].map(function (p) {
+        return '<button type="button" class="mc-chip' + (item && num(item.makingRate) === p ? " on" : "") + '" data-rate="' + p + '">' + p + "</button>";
+      }).join("");
+      making = fld("itMakingRate", "Making Charge / Tola",
+        numIn("itMakingRate", item ? item.makingRate : 0) +
+        '<div class="mc-presets" id="itMcPresets">' + mc + "</div>" + auto("itMaking"));
+    }
+    return '<div class="item-panel" role="dialog" aria-label="' + M + ' item">' +
+      '<div class="item-head ' + (isGold ? "gold" : "silver") + '"><span>' + M.toUpperCase() + ' ITEM</span>' +
+        '<button type="button" class="item-close" data-action="close-item" aria-label="Close">x</button></div>' +
+      '<div class="item-body">' +
+        '<p class="item-err" id="itemErr"></p>' +
+        '<div class="form-grid bill-grid">' +
+          fld("itName", "Item Name", '<input type="text" id="itName" value="' + esc(item ? item.name : "") + '" placeholder="' + M + ' item name" autocomplete="off">', "span2") +
+          fld("iTola", M + ' Tola <span class="auto">auto</span>', auto("iTola"), null, "1 tola = 11.664 gm") +
+          fld("itWt", M + " (gm)", numIn("itWt", wt)) +
+          '<div class="field"><label for="itJarti">Jarti (gm)</label><div class="jarti-wrap">' +
+            numIn("itJarti", jarti) +
+            '<div class="pct-col" id="itJartiPcts">' + jartiBtns + "</div></div></div>" +
+          fld("itTotalWt", 'Total weight <span class="auto">auto</span>', auto("itTotalWt")) +
+          fld("itRate", M + " Rate gm", numIn("itRate", item ? item.rate : billRateFor(metal))) +
+          fld("itAmount", M + ' Amount <span class="auto">auto</span>', auto("itAmount")) +
+          making +
+          fld("itItemAmount", 'Amount <span class="auto">auto</span>', auto("itItemAmount")) +
+          fld("itDiscount", "Discount Amount", numIn("itDiscount", item ? item.discount : 0), "span2") +
+          fld("itAfterDisc", 'Amount with discount <span class="auto">auto</span>', auto("itAfterDisc")) +
+          fld("itTax", "Tax " + billTaxPct() + '% <span class="auto">auto</span>', auto("itTax")) +
+          fld("itTotal", 'Total Amount <span class="auto">auto</span>', auto("itTotal", true)) +
+        "</div>" +
+      "</div>" +
+      '<div class="item-actions">' +
+        '<button type="button" class="btn ghost" data-action="close-item">Cancel</button>' +
+        '<button type="button" class="btn gold" data-action="add-bill-item">Add this item on Invoice</button>' +
+      "</div>" +
+    "</div>";
+  }
+
+  function openItemPopup(metal, idx) {
+    metal = metal === "silver" ? "silver" : "gold";
+    billItemMetal = metal;
+    billEditingIdx = idx == null ? -1 : idx;
+    var ov = document.getElementById("itemOverlay");
+    if (!ov) return;
+    ov.innerHTML = itemPanelHtml(metal, billEditingIdx >= 0 ? billItems[billEditingIdx] : null);
+    ov.hidden = false;
+    recalcItem();
+    var nm = document.getElementById("itName");
+    if (nm && billEditingIdx < 0) nm.focus();
+  }
+
+  function closeItemPopup() {
+    var ov = document.getElementById("itemOverlay");
+    if (!ov) return;
+    ov.hidden = true;
+    ov.innerHTML = "";
+    billEditingIdx = -1;
+  }
+
+  function readItemForm() {
+    var ov = document.getElementById("itemOverlay");
+    if (!ov || ov.hidden) return null;
+    function val(id) { var el = document.getElementById(id); return el ? el.value : ""; }
+    var on = document.querySelector("#itJartiPcts .pct-btn.on");
+    return {
+      metal: billItemMetal,
+      name: String(val("itName")).trim(),
+      wt: num(val("itWt")),
+      jarti: num(val("itJarti")),
+      jartiPct: on ? num(on.getAttribute("data-pct")) : 0,
+      rate: num(val("itRate")),
+      making: num(val("itMaking")),
+      makingRate: num(val("itMakingRate")),
+      discount: num(val("itDiscount"))
+    };
+  }
+
+  function recalcItem() {
+    var f = readItemForm();
+    if (!f) return;
+    var t = computeItem(f, billTaxPct());
+    function put(id, v) { var el = document.getElementById(id); if (el) el.value = rd2(v).toFixed(2); }
+    put("iTola", t.tola); put("itTotalWt", t.totalWt); put("itAmount", t.amount);
+    put("itItemAmount", t.itemAmount); put("itAfterDisc", t.afterDisc);
+    put("itTax", t.tax); put("itTotal", t.total);
+    if (document.getElementById("itMakingRate")) put("itMaking", t.making);   // silver: making is computed
+  }
+
+  function itemError(f) {
+    if (!f.name) return { id: "itName", msg: "Enter the item name." };
+    if ([f.wt, f.jarti, f.rate, f.making, f.makingRate, f.discount].some(function (n) { return n < 0; })) {
+      return { id: "itWt", msg: "Values cannot be negative." };
+    }
+    if (f.wt <= 0) return { id: "itWt", msg: "Enter the " + (f.metal === "silver" ? "silver" : "gold") + " weight in gm." };
+    if (f.rate <= 0) return { id: "itRate", msg: "Enter the rate per gram." };
+    return null;
+  }
+
+  function addBillItem() {
+    var f = readItemForm();
+    if (!f) return;
+    var bad = itemError(f);
+    if (bad) {
+      var be = document.getElementById("itemErr");
+      if (be) be.textContent = bad.msg;
+      toast(bad.msg);
+      var bf = document.getElementById(bad.id);
+      if (bf && bf.focus) bf.focus();
+      return;
+    }
+    var t = computeItem(f, billTaxPct());
+    var editing = billEditingIdx >= 0;
+    if (editing) billItems[billEditingIdx] = t; else billItems.push(t);
+    closeItemPopup();
+    renderBill();
+    toast(t.name + (editing ? " updated" : " added to bill"));
+  }
+
+  function billTotals() {
+    var t = { count: billItems.length, totalWt: 0, amount: 0, making: 0, totalAmount: 0, discount: 0, afterDiscount: 0, tax: 0, totalWithTax: 0 };
+    billItems.forEach(function (it) {
+      t.totalWt = rd2(t.totalWt + it.totalWt);
+      t.amount = rd2(t.amount + it.amount);
+      t.making = rd2(t.making + it.making);
+      t.totalAmount = rd2(t.totalAmount + it.itemAmount);
+      t.discount = rd2(t.discount + it.discount);
+      t.afterDiscount = rd2(t.afterDiscount + it.afterDisc);
+      t.tax = rd2(t.tax + it.tax);
+      t.totalWithTax = rd2(t.totalWithTax + it.total);
+    });
+    return t;
+  }
+
+  function renderBill() {
+    var box = document.getElementById("billItems");
+    if (!box) return;
+    if (!billItems.length) {
+      box.innerHTML = '<div class="empty-items">No items yet — tap <b>+ Gold</b> or <b>+ Silver</b> to add the first item.</div>';
+    } else {
+      var rows = billItems.map(function (it, i) {
+        return "<tr>" +
+          '<td class="r num">' + (i + 1) + "</td>" +
+          "<td><b>" + esc(it.name) + '</b><div class="small muted">' + (it.metal === "silver" ? "Silver" : "Gold") + "</div></td>" +
+          '<td class="r num">' + rd2(it.tola).toFixed(2) + "</td>" +
+          '<td class="r num">' + rd2(it.wt).toFixed(2) + "</td>" +
+          '<td class="r num">' + rd2(it.jarti).toFixed(2) + "</td>" +
+          '<td class="r num">' + rd2(it.totalWt).toFixed(2) + "</td>" +
+          '<td class="r num">' + money(it.rate) + "</td>" +
+          '<td class="r num">' + money(it.amount) + "</td>" +
+          '<td class="r num">' + money(it.making) + "</td>" +
+          '<td class="r num">' + money(it.discount) + "</td>" +
+          '<td class="r num">' + money(it.tax) + "</td>" +
+          '<td class="r num strong">' + money(it.total) + "</td>" +
+          '<td class="r"><button class="linkbtn" data-action="edit-bill-item" data-idx="' + i + '">Edit</button> ' +
+            '<button class="linkbtn" data-action="del-bill-item" data-idx="' + i + '" style="color:var(--red)">Remove</button></td>' +
+          "</tr>";
+      }).join("");
+      box.innerHTML = '<div class="table-wrap"><table class="items-table"><thead><tr>' +
+        "<th>#</th><th>Item</th><th class=\"r\">Tola</th><th class=\"r\">gm</th><th class=\"r\">Jarti</th><th class=\"r\">Total wt</th>" +
+        '<th class="r">Rate</th><th class="r">Amount</th><th class="r">Making</th><th class="r">Discount</th><th class="r">Tax</th><th class="r">Total</th><th></th>' +
+        "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+    }
+    var t = billTotals();
+    var sum = document.getElementById("billSum");
+    if (sum) {
+      sum.innerHTML = t.count
+        ? "<span>" + t.count + (t.count === 1 ? " item" : " items") + "</span>" +
+          "<span>Weight <b>" + t.totalWt.toFixed(2) + " gm</b></span>" +
+          "<span>Tax <b>" + money(t.tax) + "</b></span>" +
+          "<span>Total with tax <b>" + money(t.totalWithTax) + "</b></span>"
+        : "";
+    }
+    var foot = document.getElementById("bFootTotal");
+    if (foot) foot.textContent = money(t.totalWithTax);
+  }
+
+  function billRecord(fb) {
+    var t = billTotals();
+    var gold = false, silver = false;
+    billItems.forEach(function (it) { if (it.metal === "silver") silver = true; else gold = true; });
+    var cust = customerFor(fb.customerName, fb.phone, fb.address);
+    var items = billItems.map(function (it) { var c = {}; Object.keys(it).forEach(function (k) { c[k] = it[k]; }); return c; });
+    return {
+      v: 3,
+      no: fb.no, date: fb.date, orderDate: fb.orderDate || fb.date,
+      voided: fb.voided,
+      category: gold && silver ? "mix" : silver ? "silver" : "gold",
+      customerId: cust.id, customerName: fb.customerName, phone: fb.phone, address: fb.address,
+      items: items,
+      totalWt: t.totalWt, amount: t.amount, making: t.making, totalAmount: t.totalAmount,
+      discount: t.discount, afterDiscount: t.afterDiscount,
+      taxPct: billTaxPct(), tax: t.tax, totalWithTax: t.totalWithTax
+    };
+  }
+
+    function openNewBill() {
+    billItems = [];
+    billEditingIdx = -1;
+    billItemMetal = "gold";
     var day = today();
     openModal("New bill",
-      billFormHtml({ no: nextBillNo(), orderDate: day, date: day,
-        goldRate: billRateFor("gold").toFixed(2), silverRate: billRateFor("silver").toFixed(2) }),
+      billFormHtml({ no: nextBillNo(), orderDate: day, date: day }),
       '<div class="bill-foot-total">Total with tax<b id="bFootTotal">Rs 0.00</b></div>' +
       '<button class="btn ghost" data-action="close-modal">Cancel</button>' +
       '<button class="btn" data-action="save-bill" data-print="1">Save &amp; print</button>' +
       '<button class="btn gold" data-action="save-bill">Save bill</button>', true);
-    recalcBill();
+    renderBill();
   }
 
     function readBillForm() {
     function val(id) { var el = document.getElementById(id); return el ? el.value : ""; }
-    function pct(id) {
-      var on = document.querySelector("#" + id + " .pct-btn.on");
-      return on ? num(on.getAttribute("data-pct")) : 0;
-    }
     var vo = document.getElementById("bVoid");
     return {
       no: String(val("bNo")).trim(),
       orderDate: val("bOrderDate"), date: val("bBillDate"),
       voided: !!(vo && vo.checked),
-      category: val("bCategory") || "gold",
       customerName: String(val("bName")).trim(),
       address: String(val("bAddress")).trim(),
-      phone: String(val("bPhone")).trim(),
-      goldWt: num(val("bGold")), silverWt: num(val("bSilver")),
-      goldJarti: num(val("bGoldJarti")), silverJarti: num(val("bSilverJarti")),
-      goldRate: num(val("bGoldRate")), silverRate: num(val("bSilverRate")),
-      goldJartiPct: pct("bGoldJartiPcts"), silverJartiPct: pct("bSilverJartiPcts"),
-      making: num(val("bMaking")), makingRate: num(val("bMakingRate")),
-      discount: num(val("bDiscount"))
+      phone: String(val("bPhone")).trim()
     };
   }
 
   // returns null when the bill is fine, else the message and the field to focus
+  // returns null when the bill is fine, else the message and the field to focus
     // returns null when the bill is fine, else the message and the field to focus
   function billError(f) {
+    if (f.voided) return null;                       // a void bill saves with whatever is filled
     if (!f.no) return { id: "bNo", msg: "Enter a bill number." };
     var key = f.no.toLowerCase();
     for (var i = 0; i < state.invoices.length; i++) {
@@ -1664,15 +1853,7 @@
     }
     if (!f.date) return { id: "bBillDate", msg: "Pick the billing date." };
     if (!f.customerName) return { id: "bName", msg: "Enter the customer name." };
-    var neg = [["goldWt", "bGold"], ["silverWt", "bSilver"], ["goldJarti", "bGoldJarti"], ["silverJarti", "bSilverJarti"],
-      ["goldRate", "bGoldRate"], ["silverRate", "bSilverRate"], ["making", "bMaking"], ["makingRate", "bMakingRate"], ["discount", "bDiscount"]];
-    for (var j = 0; j < neg.length; j++) {
-      if (num(f[neg[j][0]]) < 0) return { id: neg[j][1], msg: "Values cannot be negative." };
-    }
-    if (f.goldWt + f.silverWt <= 0) return { id: "bGold", msg: "Enter gold or silver weight." };
-    if (f.goldWt > 0 && f.goldRate <= 0) return { id: "bGoldRate", msg: "Enter the gold rate per gram." };
-    if (f.silverWt > 0 && f.silverRate <= 0) return { id: "bSilverRate", msg: "Enter the silver rate per gram." };
-    if (f.discount > computeBill(f, billTaxPct()).amount) return { id: "bDiscount", msg: "Discount cannot exceed the amount (F2)." };
+    if (!billItems.length) return { id: "itGoldBtn", msg: "Add at least one gold or silver item." };
     return null;
   }
 
@@ -1691,84 +1872,62 @@
     return rec;
   }
 
-    function recalcBill() {
-    var f = readBillForm();
-    var t = computeBill(f, billTaxPct());
-    function put(id, value) { var el = document.getElementById(id); if (el) el.value = rd2(value).toFixed(2); }
-    put("bGoldTola", t.goldTola); put("bSilverTola", t.silverTola);
-    put("bTotalGold", t.totalGold); put("bTotalSilver", t.totalSilver);
-    put("bGoldAmt", t.goldAmount); put("bSilverAmt", t.silverAmount);
-    put("bAmount", t.amount);
-    put("bAfterDisc", t.afterDiscount);
-    put("bTax", t.tax); put("bTotalTax", t.totalWithTax);
-    var foot = document.getElementById("bFootTotal");
-    if (foot) foot.textContent = money(t.totalWithTax);
-  }
+  
 
     function onBillEdit(e) {
     var t = e.target;
-    if (!t || !t.closest || !t.closest("#billForm")) return;
-    if (t.id === "bGoldRate" && e.type === "input") goldRateTouched = true;
-    if (t.id === "bSilverRate" && e.type === "input") silverRateTouched = true;
-    if (t.id === "bCategory") {
-      if (!goldRateTouched) {
-        var gr = document.getElementById("bGoldRate");
-        if (gr) gr.value = billRateFor("gold").toFixed(2);
+    if (!t || !t.closest) return;
+    var ov = document.getElementById("itemOverlay");
+    if (ov && !ov.hidden && ov.contains(t)) {
+      if (t.id === "itJarti") {
+        var col = document.getElementById("itJartiPcts");
+        if (col) Array.prototype.forEach.call(col.children, function (x) { x.classList.remove("on"); });
       }
-      if (!silverRateTouched) {
-        var sr = document.getElementById("bSilverRate");
-        if (sr) sr.value = billRateFor("silver").toFixed(2);
+      if (t.id === "itWt") {
+        var c2 = document.getElementById("itJartiPcts");
+        var on = c2 && c2.querySelector(".pct-btn.on");
+        if (on) {
+          var jv = document.getElementById("itJarti");
+          if (jv) jv.value = rd2(num(t.value) * num(on.getAttribute("data-pct")) / 100).toFixed(2);
+        }
       }
+      recalcItem();
+      return;
     }
-    function put(id, value) { var el = document.getElementById(id); if (el) el.value = rd2(value).toFixed(2); }
-    function followJarti(wtId, jartiId, colId) {
-      var col = document.getElementById(colId);
-      var on = col && col.querySelector(".pct-btn.on");
-      if (!on) return;
-      var wt = num((document.getElementById(wtId) || {}).value);
-      put(jartiId, wt * num(on.getAttribute("data-pct")) / 100);
-    }
-    if (t.id === "bGold") { put("bGoldTola", num(t.value) / TOLA_GRAMS); followJarti("bGold", "bGoldJarti", "bGoldJartiPcts"); }
-    if (t.id === "bSilver") { put("bSilverTola", num(t.value) / TOLA_GRAMS); followJarti("bSilver", "bSilverJarti", "bSilverJartiPcts"); }
-    if (t.id === "bGoldJarti" && e.type === "input") {
-      var gc = document.getElementById("bGoldJartiPcts");
-      if (gc) Array.prototype.forEach.call(gc.children, function (x) { x.classList.remove("on"); });
-    }
-    if (t.id === "bSilverJarti" && e.type === "input") {
-      var sc = document.getElementById("bSilverJartiPcts");
-      if (sc) Array.prototype.forEach.call(sc.children, function (x) { x.classList.remove("on"); });
-    }
-    var box = document.getElementById("bVoidLab"), voidOn = document.getElementById("bVoid");
-    if (box) box.classList.toggle("on", !!(voidOn && voidOn.checked));
-    recalcBill();
+    if (!t.closest("#billForm")) return;
+    var box = document.getElementById("bVoidLab"), vo = document.getElementById("bVoid");
+    if (box) box.classList.toggle("on", !!(vo && vo.checked));
   }
   document.addEventListener("input", onBillEdit);
   document.addEventListener("change", onBillEdit);
 
-  // jarti % chips: click to pick 8/10/15/20/25, click again to clear; fills the editable jarti box
+  // item popup: jarti % chips fill the editable jarti box; making presets set Rs per tola
   document.addEventListener("click", function (e) {
+    var ov = document.getElementById("itemOverlay");
+    if (!ov || ov.hidden) return;
+    if (e.target === ov) { closeItemPopup(); return; }
     var b = e.target.closest ? e.target.closest(".pct-btn") : null;
-    if (!b || !document.getElementById("billForm")) return;
-    var col = b.parentElement;
-    var wasOn = b.classList.contains("on");
-    Array.prototype.forEach.call(col.children, function (x) { x.classList.remove("on"); });
-    if (!wasOn) b.classList.add("on");
-    var jid = String(col.id || "").replace(/Pcts$/, "");
-    var wtId = jid === "bGoldJarti" ? "bGold" : "bSilver";
-    var on = col.querySelector(".pct-btn.on");
-    var wt = num((document.getElementById(wtId) || {}).value);
-    var jv = document.getElementById(jid);
-    if (jv && jid) jv.value = on ? rd2(wt * num(on.getAttribute("data-pct")) / 100).toFixed(2) : "0.00";
-    recalcBill();
-  });
-
-  // making charge / tola presets: Rs per tola, multiplied by silver tola inside F2
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest ? e.target.closest(".mc-chip") : null;
-    if (!b || !document.getElementById("billForm")) return;
-    var el = document.getElementById("bMakingRate");
-    if (el) el.value = num(b.getAttribute("data-rate")).toFixed(2);
-    recalcBill();
+    if (b && ov.contains(b)) {
+      var col = b.parentElement;
+      var wasOn = b.classList.contains("on");
+      Array.prototype.forEach.call(col.children, function (x) { x.classList.remove("on"); });
+      if (!wasOn) b.classList.add("on");
+      var jv = document.getElementById("itJarti");
+      var wt = num((document.getElementById("itWt") || {}).value);
+      var on = col.querySelector(".pct-btn.on");
+      if (jv) jv.value = on ? rd2(wt * num(on.getAttribute("data-pct")) / 100).toFixed(2) : "0.00";
+      recalcItem();
+      return;
+    }
+    var m = e.target.closest ? e.target.closest(".mc-chip") : null;
+    if (m && ov.contains(m)) {
+      var pc = m.parentElement;
+      Array.prototype.forEach.call(pc.children, function (x) { x.classList.remove("on"); });
+      m.classList.add("on");
+      var r = document.getElementById("itMakingRate");
+      if (r) r.value = num(m.getAttribute("data-rate")).toFixed(2);
+      recalcItem();
+    }
   });
 
   /* ---------------- customers ---------------- */
@@ -1915,13 +2074,72 @@
    *  Invoice document (view / print)
    * ------------------------------------------------------------------ */
 
-  function invoiceDocument(inv) {
+    function invoiceDocument(inv) {
     var s = state.settings;
     var stamp = inv.voided ? '<span class="stamp" style="border-color:#a9433a;color:#a9433a">VOID</span>' : "";
     function sumRow(label, value, grand) {
       return "<tr" + (grand ? ' class="grand"' : "") + '><td class="r' + (grand ? "" : " muted") + '">' + label +
         '</td><td class="r num">' + value + "</td></tr>";
     }
+    var hasItems = !!(inv.items && inv.items.length);
+    var table;
+    if (hasItems) {
+      var irows = inv.items.map(function (it, i) {
+        return "<tr><td>" + (i + 1) + "</td>" +
+          "<td>" + esc(it.name) + ' <span class="muted">(' + (it.metal === "silver" ? "Silver" : "Gold") + ")</span></td>" +
+          '<td class="r">' + rd2(it.tola).toFixed(2) + "</td>" +
+          '<td class="r">' + rd2(it.wt).toFixed(2) + "</td>" +
+          '<td class="r">' + rd2(it.jarti).toFixed(2) + "</td>" +
+          '<td class="r">' + rd2(it.totalWt).toFixed(2) + "</td>" +
+          '<td class="r">' + money(it.rate) + "</td>" +
+          '<td class="r">' + money(it.amount) + "</td>" +
+          '<td class="r">' + money(it.making) + "</td>" +
+          '<td class="r">' + money(it.discount) + "</td>" +
+          '<td class="r">' + money(it.total) + "</td></tr>";
+      }).join("");
+      table = '<table><thead><tr><th>#</th><th>Item</th><th class="r">Tola</th><th class="r">gm</th>' +
+        '<th class="r">Jarti</th><th class="r">Total wt</th><th class="r">Rate</th><th class="r">Amount</th>' +
+        '<th class="r">Making</th><th class="r">Disc.</th><th class="r">Total</th></tr></thead><tbody>' + irows + "</tbody></table>";
+    } else if (inv.goldRate != null || inv.silverRate != null) {
+      table = '<table><thead><tr><th>Category</th><th class="r">Gold (gm)</th><th class="r">Gold jarti</th><th class="r">Total gold</th>' +
+        '<th class="r">Silver (gm)</th><th class="r">Silver jarti</th><th class="r">Total silver</th>' +
+        '<th class="r">Gold rate</th><th class="r">Silver rate</th></tr></thead><tbody><tr>' +
+        "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
+        '<td class="r">' + rd2(inv.goldWt).toFixed(2) + '</td><td class="r">' + rd2(inv.goldJarti).toFixed(2) +
+        '</td><td class="r">' + rd2(inv.totalGold).toFixed(2) + "</td>" +
+        '<td class="r">' + rd2(inv.silverWt).toFixed(2) + '</td><td class="r">' + rd2(inv.silverJarti).toFixed(2) +
+        '</td><td class="r">' + rd2(inv.totalSilver).toFixed(2) + "</td>" +
+        '<td class="r">' + money(inv.goldRate) + '/g</td><td class="r">' + money(inv.silverRate) + "/g</td></tr></tbody></table>";
+    } else {
+      table = '<table><thead><tr><th>Category</th><th class="r">Gold (gm)</th><th class="r">Silver (gm)</th><th class="r">Jarti (gm)</th>' +
+        '<th class="r">Total weight (gm)</th><th class="r">Rate / tola</th></tr></thead><tbody><tr>' +
+        "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
+        '<td class="r">' + rd2(inv.goldWt).toFixed(2) + '</td><td class="r">' + rd2(inv.silverWt).toFixed(2) + "</td>" +
+        '<td class="r">' + rd2(num(inv.jartiWt)).toFixed(2) + '</td><td class="r">' + rd2(num(inv.totalWt)).toFixed(2) + "</td>" +
+        '<td class="r">' + money(inv.rate) + "</td></tr></tbody></table>";
+    }
+    var sumHead;
+    if (hasItems) {
+      sumHead = sumRow("Amount (metal value)", money(inv.amount)) +
+        sumRow("Making charge", money(inv.making)) +
+        sumRow("Total amount", money(inv.totalAmount));
+    } else if (inv.makingRate != null) {
+      sumHead = sumRow("Silver amount", money(inv.silverAmount)) +
+        sumRow("Gold amount", money(inv.goldAmount)) +
+        sumRow("Making charge", money(inv.making)) +
+        (num(inv.makingRate) > 0
+          ? sumRow("Making @ " + money(inv.makingRate) + "/tola x " + rd2(inv.silverTola).toFixed(2) + " tola", money(inv.makingTola))
+          : "") +
+        sumRow("Amount", money(inv.amount));
+    } else {
+      sumHead = sumRow("Amount (metal value)", money(inv.amount)) +
+        sumRow("Making charge", money(inv.making)) +
+        sumRow("Total amount", money(inv.totalAmount));
+    }
+    var sumTail = sumRow("Less discount", money(inv.discount)) +
+      sumRow("Amount with discount", money(inv.afterDiscount)) +
+      sumRow("Tax " + num(inv.taxPct) + "%", money(inv.tax)) +
+      sumRow("Total amount with tax", money(inv.totalWithTax), true);
     return '<div class="inv">' +
       '<div class="inv-head"><div><h2>' + esc(s.company) + "</h2>" +
         '<div class="muted">' + esc(s.address) + (s.pan ? "<br>PAN/VAT: " + esc(s.pan) : "") + "</div></div>" +
@@ -1934,38 +2152,9 @@
         '<div class="muted">' + esc(inv.phone || "—") + (inv.address ? " · " + esc(inv.address) : "") + "</div></div>" +
         '<div style="text-align:right">' + stamp + "</div>" +
       "</div>" +
-      (inv.goldRate != null || inv.silverRate != null
-        ? '<table><thead><tr><th>Category</th><th class="r">Gold (gm)</th><th class="r">Gold jarti</th><th class="r">Total gold</th>' +
-          '<th class="r">Silver (gm)</th><th class="r">Silver jarti</th><th class="r">Total silver</th>' +
-          '<th class="r">Gold rate</th><th class="r">Silver rate</th></tr></thead><tbody><tr>' +
-          "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
-          '<td class="r">' + rd2(inv.goldWt).toFixed(2) + '</td><td class="r">' + rd2(inv.goldJarti).toFixed(2) +
-          '</td><td class="r">' + rd2(inv.totalGold).toFixed(2) + "</td>" +
-          '<td class="r">' + rd2(inv.silverWt).toFixed(2) + '</td><td class="r">' + rd2(inv.silverJarti).toFixed(2) +
-          '</td><td class="r">' + rd2(inv.totalSilver).toFixed(2) + "</td>" +
-          '<td class="r">' + money(inv.goldRate) + '/g</td><td class="r">' + money(inv.silverRate) + "/g</td></tr></tbody></table>"
-        : '<table><thead><tr><th>Category</th><th class="r">Gold (gm)</th><th class="r">Silver (gm)</th><th class="r">Jarti (gm)</th>' +
-          '<th class="r">Total weight (gm)</th><th class="r">Rate / tola</th></tr></thead><tbody><tr>' +
-          "<td>" + esc(billCategoryLabel(inv.category)) + "</td>" +
-          '<td class="r">' + rd2(inv.goldWt).toFixed(2) + '</td><td class="r">' + rd2(inv.silverWt).toFixed(2) + "</td>" +
-          '<td class="r">' + rd2(num(inv.jartiWt)).toFixed(2) + '</td><td class="r">' + rd2(num(inv.totalWt)).toFixed(2) + "</td>" +
-          '<td class="r">' + money(inv.rate) + "</td></tr></tbody></table>") +
+      table +
       '<table style="margin-top:14px;max-width:430px;margin-left:auto"><tbody>' +
-        (inv.makingRate != null
-          ? sumRow("Silver amount", money(inv.silverAmount)) +
-            sumRow("Gold amount", money(inv.goldAmount)) +
-            sumRow("Making charge", money(inv.making)) +
-            (num(inv.makingRate) > 0
-              ? sumRow("Making @ " + money(inv.makingRate) + "/tola x " + rd2(inv.silverTola).toFixed(2) + " tola", money(inv.makingTola))
-              : "") +
-            sumRow("Amount", money(inv.amount))
-          : sumRow("Amount (metal value)", money(inv.amount)) +
-            sumRow("Making charge", money(inv.making)) +
-            sumRow("Total amount", money(inv.totalAmount))) +
-        sumRow("Less discount", money(inv.discount)) +
-        sumRow("Amount with discount", money(inv.afterDiscount)) +
-        sumRow("Tax " + num(inv.taxPct) + "%", money(inv.tax)) +
-        sumRow("Total amount with tax", money(inv.totalWithTax), true) +
+        sumHead + sumTail +
       "</tbody></table>" +
       '<p class="muted" style="margin-top:18px;font-size:11px">Goods once sold are exchangeable within 7 days with this bill. Hallmarking and purity as stated on the tag.</p>' +
     "</div>";
@@ -2074,6 +2263,19 @@
     }
 
     if (a === "new-invoice") { openNewBill(); return; }
+    if (a === "open-item") { openItemPopup(el.getAttribute("data-metal"), -1); return; }
+    if (a === "close-item") { closeItemPopup(); return; }
+    if (a === "add-bill-item") { addBillItem(); return; }
+    if (a === "edit-bill-item") {
+      var ei = +el.getAttribute("data-idx");
+      if (billItems[ei]) openItemPopup(billItems[ei].metal, ei);
+      return;
+    }
+    if (a === "del-bill-item") {
+      var di = +el.getAttribute("data-idx");
+      if (billItems[di]) { billItems.splice(di, 1); renderBill(); toast("Item removed"); }
+      return;
+    }
     if (a === "save-bill") {
       var fb = readBillForm();
       var bad = billError(fb);
@@ -2085,18 +2287,7 @@
         toast(bad.msg);
         return;
       }
-      var cust = customerFor(fb.customerName, fb.phone, fb.address);
-      var rec = computeBill(fb, billTaxPct());
-      rec.v = 2;
-      rec.no = fb.no;
-      rec.date = fb.date;
-      rec.orderDate = fb.orderDate || fb.date;
-      rec.voided = fb.voided;
-      rec.category = fb.category;
-      rec.customerId = cust.id;
-      rec.customerName = fb.customerName;
-      rec.phone = fb.phone;
-      rec.address = fb.address;
+      var rec = billRecord(fb);
       state.invoices.push(rec);
       save(); closeModal(); render();
       toast(rec.no + (rec.voided ? " saved as void" : " saved"));
@@ -2700,7 +2891,7 @@
   });
   var billsMigrated = 0;
   state.invoices.forEach(function (inv) {
-    if (inv.v === 2) return;                                   // already a bill
+    if (inv.v >= 2) return;                                   // already a bill
     (inv.lines || []).forEach(function (l) {
       if (l.makingTola == null) l.makingTola = rd2(num(l.makingPct) / 100 * num(l.rate) * TOLA_GRAMS);
     });
@@ -2716,5 +2907,5 @@
   route();
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6cdf16b5b928e56',t:'MTc5Nzc2MjMyNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6cdf16b5b928e56',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6d3eb578ff35f7d',t:'MTc5NzgyNDk5MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6d3eb578ff35f7d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
