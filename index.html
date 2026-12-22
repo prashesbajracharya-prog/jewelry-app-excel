@@ -566,6 +566,14 @@
           <svg viewBox="0 0 24 24"><path d="M6 4v6h6"/><path d="M6 10a8 8 0 1 1-1 6"/></svg>
           Clear data
         </button>
+        <button class="rbtn" data-action="export-backup" title="Download a backup file of everything">
+          <svg viewBox="0 0 24 24"><path d="M12 3v11M7 9l5 5 5-5M4 19h16"/></svg>
+          Export
+        </button>
+        <button class="rbtn" data-action="import-backup" title="Load a backup file into this device">
+          <svg viewBox="0 0 24 24"><path d="M12 14V3M7 8l5-5 5 5M4 19h16"/></svg>
+          Import
+        </button>
       </div>
       <div class="glabel">Workbook</div>
     </div>
@@ -592,7 +600,7 @@
       <div class="glabel">Go to</div>
     </div>
 
-    <div class="note">Everything stays in this browser · single file</div>
+    <div class="note">Saved on this device and on the site</div>
   </div>
 
   <div class="fbar">
@@ -1213,6 +1221,55 @@
     union("customers", function (r) { return String(r.id); });
     union("parties", function (r) { return String(r.id); });
     if (changed) _mergedOld = true;
+  }
+  // a backup file can be carried by hand (Drive, email, AirDrop) between devices
+  function parseBackup(text) {
+    try {
+      var s = JSON.parse(text);
+      if (!s || typeof s !== "object" || Object.prototype.toString.call(s) === "[object Array]") return null;
+      if (!s.items || !s.customers || !s.invoices || !s.rates) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function exportBackup() {
+    try {
+      var blob = new Blob([JSON.stringify(state)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "backup-" + today() + ".json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast("Backup downloaded \u2014 keep the file somewhere safe (Drive, email, computer).");
+    } catch (e) { toast("Couldn't create the backup file."); }
+  }
+  function importBackup() {
+    var input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json,.json";
+    input.onchange = function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var s = parseBackup(String((ev.target && ev.target.result) || ""));
+        if (!s) { toast("That file isn't a backup from this app."); return; }
+        var inv = (s.invoices || []).length;
+        if (!confirm("Replace everything on this device with this backup?\n\n" +
+            inv + " bills, " + (s.items || []).length + " designs. It will also be uploaded to the site.")) return;
+        if (!s.parties) s.parties = [];
+        if (!s.purchases) s.purchases = [];
+        if (!s.settings) s.settings = { company: "PRAKASH JYASA PASA", address: "", pan: "", gst: 0.5 };
+        state = s;
+        save();                 // stamps savedAt -> uploads to the site -> other devices adopt
+        render();
+        toast("Backup imported \u2014 " + inv + " bills restored.");
+      };
+      reader.readAsText(f);
+    };
+    input.click();
   }
   function updateSavedChip() {
     var t = document.getElementById("savedChipText");
@@ -2386,6 +2443,8 @@
       return;
     }
     if (a === "sync") { syncNow(); return; }
+    if (a === "export-backup") { exportBackup(); return; }
+    if (a === "import-backup") { importBackup(); return; }
     if (a === "reset") {
       if (confirm("Clear ALL data? Every item, customer, bill and purchase stored in this browser will be deleted permanently. Continue?")) {
         // wipe every record; keep only today's rates + shop details so the app still works
@@ -3144,5 +3203,5 @@
   });
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6dc48946e041c5b',t:'MTc5NzkxMjY5Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6dc48946e041c5b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6dc66530cf0f93a',t:'MTc5NzkxMzkxNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6dc66530cf0f93a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
