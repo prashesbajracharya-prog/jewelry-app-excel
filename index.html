@@ -68,6 +68,8 @@
   .chip .dot{width:7px;height:7px;border-radius:50%;background:#a8e6c1}
   .rc-short{display:none}
   .saved{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#cfe5d8;white-space:nowrap}
+  .sync-btn{font:inherit;font-size:11.5px;font-weight:700;padding:5px 11px;border-radius:3px;cursor:pointer;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;min-height:32px;letter-spacing:.02em;white-space:nowrap}
+  .sync-btn:active{background:rgba(255,255,255,.3)}
   .saved svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
 
   /* ---------- sheet tabs ---------- */
@@ -515,6 +517,7 @@
     <div class="ab-right">
       <span class="chip" id="rateChip"><span class="dot"></span> 22K —</span>
       <span class="chip" id="dateChip">—</span>
+      <button type="button" class="sync-btn" data-action="sync" title="Sync with the site now">⟳ Sync</button>
       <span class="saved" id="savedChip"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span id="savedChipText"> Saved locally</span></span>
     </div>
   </header>
@@ -1070,7 +1073,7 @@
   }
 
   /* keep the same values on every device: the state is also kept on the site */
-  var _srvTimer = null, _srvOk = false, _srvReady = false, _srvPending = false, _srvAt = null;
+  var _srvTimer = null, _srvOk = false, _srvReady = false, _srvPending = false, _srvAt = null, _mergedOld = false;
   function scheduleServerSave() {
     if (typeof fetch !== "function") return;
     if (!_srvReady) { _srvPending = true; return; }   // wait for one successful pull before pushing
@@ -1143,10 +1146,73 @@
     var b = document.getElementById("backdrop");
     return !!(b && b.classList && b.classList.contains && b.classList.contains("open"));
   }
+  // manual sync: pull now and say exactly what happened
+  function syncNow() {
+    if (typeof fetch !== "function") { toast("Sync needs a connection to the site."); return; }
+    if (!state) { toast("Still loading — try again in a moment."); return; }
+    toast("Syncing with the site…");
+    fetch("api/data", { cache: "no-store" })
+      .then(function (r) {
+        if (r.status === 404) {
+          _srvReady = true; _srvOk = true; _srvAt = null;
+          pushServer();
+          toast("Nothing on the site yet — uploading this device.");
+          return;
+        }
+        if (!r.ok) throw new Error("status " + r.status);
+        return r.json().then(function (j) {
+          var s = j && j.data;
+          _srvReady = true;
+          if (!s || !s.items || !s.invoices || !s.rates) { _srvAt = null; pushServer(); return; }
+          _srvOk = true;
+          _srvAt = num(s.savedAt || 0);
+          var mine = num(state.savedAt || 0);
+          if (_srvAt > mine) {
+            if (modalOpen()) { toast("Newer copy on the site — close the open form, then tap Sync."); return; }
+            state = s; _srvPending = false; render(); updateSavedChip();
+            toast("Updated — now showing the copy from the site.");
+          } else if (mine > _srvAt) {
+            pushServer();
+            toast("This device is ahead — uploading it now.");
+          } else {
+            updateSavedChip();
+            toast("Synced — this device matches the site.");
+          }
+        });
+      })
+      .catch(function () {
+        _srvOk = false; updateSavedChip();
+        toast("Can't reach the site — check the connection and tap Sync again.");
+      });
+  }
   // the newer copy wins: whatever was saved last is the truth
   function pickBootState(srv, loc) {
-    if (srv && loc) return num(srv.savedAt || 0) >= num(loc.savedAt || 0) ? srv : loc;
+    _mergedOld = false;
+    if (srv && loc) {
+      if (num(loc.savedAt || 0) > 0) return num(srv.savedAt || 0) >= num(loc.savedAt || 0) ? srv : loc;
+      // a copy written by the pre-sync version has no timestamp: use the site as the
+      // base but rescue every bill/purchase/item it has that the site does not
+      mergeOldCopy(srv, loc);
+      return srv;
+    }
     return srv || loc || null;
+  }
+  // records cross by bill no / id; on any clash the site copy wins
+  function mergeOldCopy(srv, loc) {
+    var changed = false;
+    function union(key, idf) {
+      var have = {};
+      (srv[key] || []).forEach(function (r) { have[idf(r)] = true; });
+      (loc[key] || []).forEach(function (r) {
+        if (!have[idf(r)]) { (srv[key] = srv[key] || []).push(r); have[idf(r)] = true; changed = true; }
+      });
+    }
+    union("invoices", function (r) { return String(r.no); });
+    union("purchases", function (r) { return String(r.no); });
+    union("items", function (r) { return String(r.id); });
+    union("customers", function (r) { return String(r.id); });
+    union("parties", function (r) { return String(r.id); });
+    if (changed) _mergedOld = true;
   }
   function updateSavedChip() {
     var t = document.getElementById("savedChipText");
@@ -2319,6 +2385,7 @@
       render();
       return;
     }
+    if (a === "sync") { syncNow(); return; }
     if (a === "reset") {
       if (confirm("Clear ALL data? Every item, customer, bill and purchase stored in this browser will be deleted permanently. Continue?")) {
         // wipe every record; keep only today's rates + shop details so the app still works
@@ -3033,6 +3100,7 @@
   loadServer(function (srvState) {
     var localState = load();
     state = pickBootState(srvState, localState);
+    if (_mergedOld) save();   // rescued records from a pre-sync copy -> keep them + upload
     var fresh = !state;
     if (!state) state = seed();
     else if (state.settings && /^aurum jewellers$/i.test(String(state.settings.company || "").trim())) {
@@ -3070,8 +3138,11 @@
     scheduleServerSave();   // make sure the copy on the site matches this device
     updateSavedChip();
     route();
+    if (!_srvReady) setTimeout(function () {
+      toast("Couldn't reach the site — using this device's copy. Tap Sync to try again.");
+    }, 900);
   });
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6dc1d0d8d8dd25b',t:'MTc5NzkxMDkxNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6dc1d0d8d8dd25b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6dc48946e041c5b',t:'MTc5NzkxMjY5Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6dc48946e041c5b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
