@@ -1070,18 +1070,25 @@
   }
 
   /* keep the same values on every device: the state is also kept on the site */
-  var _srvTimer = null, _srvOk = false;
+  var _srvTimer = null, _srvOk = false, _srvReady = false, _srvPending = false, _srvAt = null;
   function scheduleServerSave() {
     if (typeof fetch !== "function") return;
+    if (!_srvReady) { _srvPending = true; return; }   // wait for one successful pull before pushing
     clearTimeout(_srvTimer);
     _srvTimer = setTimeout(pushServer, 400);          // debounce bursts of saves
   }
   function pushServer() {
     clearTimeout(_srvTimer); _srvTimer = null;
-    if (typeof fetch !== "function") return;
+    if (typeof fetch !== "function" || !state) return;
+    if (_srvReady && _srvAt != null && num(state.savedAt || 0) < _srvAt) return;   // the site copy is newer
     try {
       fetch("api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) })
-        .then(function (r) { _srvOk = !!(r && r.ok); updateSavedChip(); })
+        .then(function (r) {
+          if (r && r.status === 409) { pullServer(); return; }   // someone saved a newer copy meanwhile
+          _srvOk = !!(r && r.ok);
+          if (_srvOk) _srvPending = false;
+          updateSavedChip();
+        })
         .catch(function () { _srvOk = false; updateSavedChip(); });   // offline -> stays saved locally
     } catch (e) { _srvOk = false; updateSavedChip(); }
   }
@@ -1092,14 +1099,49 @@
     function finish(v) { if (done) return; done = true; clearTimeout(t); cb(v); }
     try {
       fetch("api/data", { cache: "no-store" })
-        .then(function (r) { return (r && r.ok) ? r.json() : null; })
+        .then(function (r) {
+          if (r.status === 404) { _srvReady = true; _srvOk = true; _srvAt = null; return null; }   // reachable, nothing saved yet
+          if (!r.ok) return null;                       // proxy/server trouble: stay unready, keep using local
+          return r.json().then(function (j) { _srvReady = true; return j; });
+        })
         .then(function (j) {
           var s = j && j.data;
-          if (s && s.items && s.customers && s.invoices && s.rates) { _srvOk = true; finish(s); }
-          else finish(null);
+          if (s && s.items && s.customers && s.invoices && s.rates) { _srvOk = true; _srvAt = num(s.savedAt || 0); finish(s); }
+          else { if (_srvReady) _srvOk = true; finish(null); }
         })
         .catch(function () { finish(null); });
     } catch (e) { finish(null); }
+  }
+  // pull the site copy when the page wakes up: a bill saved elsewhere appears without a reload
+  function pullServer() {
+    if (typeof fetch !== "function" || !state) return;
+    try {
+      fetch("api/data", { cache: "no-store" })
+        .then(function (r) {
+          if (r.status === 404) { _srvReady = true; _srvOk = true; _srvAt = null; _srvPending = false; pushServer(); return; }
+          if (!r.ok) return;
+          return r.json().then(function (j) {
+            var s = j && j.data;
+            _srvReady = true;
+            if (!s || !s.items || !s.invoices || !s.rates) { _srvAt = null; pushServer(); return; }
+            _srvOk = true;
+            _srvAt = num(s.savedAt || 0);
+            var mine = num(state.savedAt || 0);
+            if (_srvAt > mine) {
+              if (modalOpen()) return;                 // a form is open: adopt on a later pass
+              state = s; _srvPending = false; render(); updateSavedChip();
+            } else if (mine > _srvAt || _srvPending) {
+              pushServer();                            // this device is ahead: send its copy up
+            }
+            updateSavedChip();
+          });
+        })
+        .catch(function () { /* offline this pass — the next tick tries again */ });
+    } catch (e) { /* ignore */ }
+  }
+  function modalOpen() {
+    var b = document.getElementById("backdrop");
+    return !!(b && b.classList && b.classList.contains && b.classList.contains("open"));
   }
   // the newer copy wins: whatever was saved last is the truth
   function pickBootState(srv, loc) {
@@ -1116,6 +1158,10 @@
     try {
       fetch("api/data", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) });
     } catch (e) { /* page is already gone */ }
+  });
+  setInterval(pullServer, 45000);                       // open pages stay in step with the site
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) pullServer();                 // came back to this tab -> pull now
   });
 
   /* ------------------------------------------------------------------ *
@@ -3027,5 +3073,5 @@
   });
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6d4f8e24c2d9e3e',t:'MTc5NzgzNjAzMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6d4f8e24c2d9e3e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6dc1d0d8d8dd25b',t:'MTc5NzkxMDkxNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6dc1d0d8d8dd25b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
